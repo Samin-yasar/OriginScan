@@ -30,13 +30,13 @@ const RAW_PREFIXES = {
   // ── United States ───────────────────────────────────────────────────────────
   // GS1 US issues UPC-A (12-digit) codes for 000-099 and 100-139 ranges.
   // These are directly compatible with EAN-13 when zero-padded.
-  "000-019": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country" },
+  "000-019": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country", note: "Assigned to GS1 US; commonly used by both United States and Canadian brands." },
   "020-029": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "restricted", note: "Restricted circulation — store/retailer assigned, not for global trade" },
   "030-039": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country", note: "US National Drug Code (NDC) allocated range" },
   "040-049": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "restricted", note: "Restricted circulation — assigned internally within a company" },
   "050-059": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "restricted", note: "Coupons" },
-  "060-099": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country" },
-  "100-139": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country" },
+  "060-099": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country", note: "Assigned to GS1 US; commonly used by both United States and Canadian brands." },
+  "100-139": { country: "United States", flag: "🇺🇸", apiName: "United States", region: "North America", currency: "USD", type: "country", note: "Assigned to GS1 US; commonly used by both United States and Canadian brands." },
 
   // ── In-store / Restricted (global) ──────────────────────────────────────────
   "200-299": { country: "In-Store / Variable Measure", flag: "🏪", apiName: null, region: "N/A", currency: "N/A", type: "restricted", note: "GS1 restricted circulation — assigned by retailers for in-store variable-weight items (e.g., deli meat sold by weight). Not for general sale." },

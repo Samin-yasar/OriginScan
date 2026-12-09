@@ -430,6 +430,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function findMatchedSharedMember(gs1, product) {
+    if (!gs1 || !Array.isArray(gs1.countries) || gs1.countries.length < 2 || !product || !product.found) {
+      return null;
+    }
+    const haystack = [product.declaredOrigin, product.saleCountries]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!haystack) return null;
+
+    return gs1.countries.find(member => {
+      const candidates = [member.name, member.apiName]
+        .filter(Boolean)
+        .map(s => s.toLowerCase());
+      return candidates.some(term => haystack.includes(term));
+    }) || null;
+  }
+
   function displayScanResult(result) {
     if (placeholderState) placeholderState.style.display = 'none';
     if (countryResultDisplay) {
@@ -450,9 +468,20 @@ document.addEventListener('DOMContentLoaded', () => {
     countryNameElement.textContent = gs1 ? gs1.country : 'Unknown Origin';
     countryCodeElement.textContent = `GS1 Prefix: ${barcode.slice(0, 3)} · ${result.format}`;
 
+    const matchedSharedMember = findMatchedSharedMember(gs1, product);
+
     const gs1PlainExplainer = document.getElementById('gs1-plain-explainer');
     if (gs1PlainExplainer) {
-      if (gs1 && gs1.found && gs1.type === 'country') {
+      if (gs1 && gs1.found && gs1.type === 'country' && Array.isArray(gs1.countries) && gs1.countries.length > 1) {
+        const names = gs1.countries.map(c => c.name);
+        const formattedList = names.length === 2
+          ? `${names[0]} and ${names[1]}`
+          : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+        gs1PlainExplainer.textContent = matchedSharedMember
+          ? `This GS1 prefix block is shared by ${formattedList}. Product metadata points to ${matchedSharedMember.name}, though the prefix alone cannot distinguish between them.`
+          : `This GS1 prefix block is shared by ${formattedList}. The barcode prefix alone cannot tell which nation issued it.`;
+        gs1PlainExplainer.style.display = 'block';
+      } else if (gs1 && gs1.found && gs1.type === 'country') {
         gs1PlainExplainer.textContent = `This barcode number was issued by the GS1 member office in ${gs1.country}. It identifies where the code was registered—not necessarily where the product was made.`;
         gs1PlainExplainer.style.display = 'block';
       } else if (gs1 && gs1.found && gs1.note) {
@@ -512,7 +541,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         memberData.forEach(member => {
           const card = document.createElement('div');
-          card.className = 'multi-country-card';
+          const isMatched = Boolean(
+            matchedSharedMember &&
+            (member.name === matchedSharedMember.name || member.apiName === matchedSharedMember.apiName)
+          );
+          card.className = isMatched ? 'multi-country-card multi-country-card--matched' : 'multi-country-card';
 
           const popStr = member.population ? member.population.toLocaleString() : 'N/A';
           const capStr = member.capital || 'N/A';
@@ -527,6 +560,15 @@ document.addEventListener('DOMContentLoaded', () => {
           nameSpan.className = 'multi-country-card-name';
           nameSpan.textContent = member.name || '';
           header.append(flagSpan, nameSpan);
+
+          if (isMatched) {
+            const matchBadge = document.createElement('span');
+            matchBadge.className = 'multi-country-match-badge';
+            matchBadge.textContent = 'Matched in product data';
+            card.append(header, matchBadge);
+          } else {
+            card.append(header);
+          }
 
           const meta = document.createElement('div');
           meta.className = 'multi-country-card-meta';
@@ -557,7 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
             focusCountryOnMap(member.apiName || member.name);
           });
 
-          card.append(header, meta, mapBtn);
+          card.append(meta, mapBtn);
           multiCountryCards.appendChild(card);
         });
 
@@ -1256,6 +1298,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (result.gs1 && result.gs1.countries && result.gs1.countries.length > 1) {
         const members = result.countryDetails?.members || result.gs1.countries;
         await showMapLocation(null, members);
+        const matched = findMatchedSharedMember(result.gs1, result.product);
+        if (matched) focusCountryOnMap(matched.apiName || matched.name);
       } else if (result.gs1 && result.gs1.apiName) {
         await showMapLocation(result.gs1.apiName, null, result.countryDetails?.latlng || null);
       } else {

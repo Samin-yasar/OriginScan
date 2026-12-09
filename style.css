@@ -2623,6 +2623,24 @@ input[type="text"]:focus {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+.multi-country-card--matched {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(0, 106, 78, 0.12);
+}
+
+.multi-country-match-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: rgba(0, 106, 78, 0.1);
+  border: 1px solid rgba(0, 106, 78, 0.25);
+  border-radius: var(--radius-full);
+  padding: 0.12rem 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
 .multi-country-card-header {
   display: flex;
   align-items: center;
