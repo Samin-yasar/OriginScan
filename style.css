@@ -326,49 +326,43 @@ body.reading-guide-active {
 
 .site-footer {
   margin-top: 1.5rem;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 106, 78, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: #006A4E;
+  color: #fff;
+  box-shadow: 0 8px 32px rgba(0, 106, 78, 0.25), 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
 .policy-notice {
   text-align: center;
   margin: 0;
-  padding: 1.35rem 1.5rem;
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-size: 0.9rem;
+  padding: 1rem 1.5rem 1.1rem;
+  background: rgba(0, 0, 0, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.84rem;
   line-height: 1.55;
 }
 
 .policy-notice a {
-  color: var(--primary);
+  color: #fff;
   font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .policy-notice a:hover {
-  text-decoration: underline;
-}
-
-.policy-notice .policy-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-
-.policy-notice .policy-title i {
-  color: var(--primary);
+  opacity: 0.9;
 }
 
 .policy-notice .policy-disclaimer {
   max-width: 720px;
-  margin: 0 auto 0.85rem;
+  margin: 0 auto 0.65rem;
+}
+
+.policy-notice .policy-disclaimer i {
+  margin-right: 0.3rem;
+  opacity: 0.9;
 }
 
 .policy-notice .policy-links {
@@ -376,19 +370,19 @@ body.reading-guide-active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem 0.6rem;
+  gap: 0.25rem 0.5rem;
 }
 
 .policy-notice .policy-links a {
   display: inline-flex;
   align-items: center;
-  padding: 0.25rem 0.5rem;
+  padding: 0.2rem 0.45rem;
   border-radius: var(--radius-sm);
   touch-action: manipulation;
 }
 
 .policy-notice .policy-sep {
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.5);
   user-select: none;
 }
 
@@ -479,7 +473,7 @@ body.reading-guide-active {
 .signature-footer .sig-text .sig-credit {
   font-size: 0.85rem;
   color: rgba(255,255,255,0.82);
-  margin-bottom: 0.85rem;
+  margin-bottom: 0;
 }
 
 .signature-footer .sig-inline-link {
@@ -491,35 +485,6 @@ body.reading-guide-active {
 
 .signature-footer .sig-inline-link:hover {
   opacity: 0.9;
-}
-
-.signature-footer .sig-actions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.signature-footer .sig-pill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: #fff;
-  font-weight: 600;
-  padding: 0.45rem 1rem;
-  min-height: 40px;
-  border: 1.5px solid rgba(255,255,255,0.45);
-  border-radius: var(--radius-full);
-  transition: background var(--transition), border-color var(--transition);
-  font-size: 0.9rem;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.signature-footer .sig-pill-link:hover {
-  background: rgba(255,255,255,0.15);
-  border-color: rgba(255,255,255,0.8);
-  text-decoration: none;
 }
 
 /* Muslin weave bottom border */

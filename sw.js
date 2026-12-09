@@ -12,7 +12,7 @@
  *     (live data should always be fresh; network failure degrades gracefully).
  */
 
-const CACHE_NAME    = 'originscan-v1.9.0';
+const CACHE_NAME    = 'originscan-v1.9.1';
 const SHELL_ASSETS  = [
   './',
   './index.html',
