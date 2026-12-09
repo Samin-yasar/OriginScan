@@ -12,7 +12,7 @@
  *     (live data should always be fresh; network failure degrades gracefully).
  */
 
-const CACHE_NAME    = 'originscan-v1.8.1';
+const CACHE_NAME    = 'originscan-v1.8.7';
 const SHELL_ASSETS  = [
   './',
   './index.html',
@@ -37,18 +37,18 @@ const SHELL_ASSETS  = [
   './js/vendor/leaflet/images/marker-icon.png',
   './js/vendor/leaflet/images/marker-icon-2x.png',
   './js/vendor/leaflet/images/marker-shadow.png',
+  './js/vendor/fontawesome/css/all.min.css',
+  './js/vendor/fontawesome/webfonts/fa-solid-900.woff2',
+  './js/vendor/fontawesome/webfonts/fa-regular-400.woff2',
+  './js/vendor/fontawesome/webfonts/fa-brands-400.woff2',
   './policy/privacy-notice.html',
   './policy/terms-of-service.html',
-  './policy/disclaimer.html'
+  './policy/disclaimer.html',
+  './policy/accessibility.html'
 ];
 
-// CDN hosts whose resources we should cache on first fetch
-const CDN_HOSTS = [
-  'cdnjs.cloudflare.com',
-  'unpkg.com',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com'
-];
+// External asset CDNs removed — everything loads locally from 'self'.
+const CDN_HOSTS = [];
 
 // External API origins that should NEVER be cached
 const LIVE_API_HOSTS = [

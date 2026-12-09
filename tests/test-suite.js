@@ -40,9 +40,9 @@ function assertFalse(description, actual) {
   assert(description, !!actual, false);
 }
 
-function group(name, fn) {
+async function group(name, fn) {
   console.log(`\n\x1b[1m\x1b[34m▶ ${name}\x1b[0m`);
-  fn();
+  await fn();
 }
 
 // ── Import modules (Node.js native ES module support) ────────────────────────
@@ -51,8 +51,13 @@ function group(name, fn) {
 async function runTests() {
   // Dynamically import so we can use top-level await
   const { validateBarcode, verifyCheckDigit, expandUPCE, extractBarcode } = await import('../js/core/validator.js');
-  const { resolvePrefix } = await import('../js/core/gs1-registry.js');
+  const { resolvePrefix, RAW_PREFIXES } = await import('../js/core/gs1-registry.js');
+  const { getBundledCountryDetails } = await import('../js/core/country-data.js');
   const { lookup, parseRestCountryResponse, fetchCountryDetails } = await import('../js/core/engine.js');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
   // ============================================================
   // 1. verifyCheckDigit — Mod-10 algorithm
@@ -347,6 +352,104 @@ async function runTests() {
     const dataMatrixRes = validateBarcode('(01)04006381333931');
     assertEqual('validateBarcode handles GS1 DataMatrix — isValid', dataMatrixRes.isValid, true);
     assertEqual('validateBarcode handles GS1 DataMatrix — cleanCode', dataMatrixRes.cleanCode, '4006381333931');
+  });
+
+  // ============================================================
+  // 7. GS1 Registry & Country Data Integrity (PR Guardrails)
+  // ============================================================
+  await group('GS1 Registry & Country Data Integrity', () => {
+    const keys = Object.keys(RAW_PREFIXES);
+    assertTrue('RAW_PREFIXES has > 100 entries', keys.length > 100);
+
+    let invalidKeys = 0;
+    let missingFields = 0;
+    let missingCountryData = 0;
+
+    for (const key of keys) {
+      const entry = RAW_PREFIXES[key];
+      if (key.includes('-')) {
+        const parts = key.split('-');
+        const start = Number(parts[0]);
+        const end = Number(parts[1]);
+        if (parts.length !== 2 || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 999 || start > end) {
+          invalidKeys++;
+        }
+      } else if (!/^\d{3}$/.test(key)) {
+        invalidKeys++;
+      }
+
+      if (entry.type === 'country') {
+        if (!entry.country || !entry.flag || !entry.region || !entry.currency) {
+          missingFields++;
+        }
+        if (entry.countries && Array.isArray(entry.countries)) {
+          for (const member of entry.countries) {
+            const memberName = typeof member === 'string' ? member : (member.apiName || member.name);
+            if (!getBundledCountryDetails(memberName)) missingCountryData++;
+          }
+        } else if (entry.apiName && !getBundledCountryDetails(entry.apiName)) {
+          missingCountryData++;
+        }
+      }
+    }
+
+    assertEqual('All RAW_PREFIXES keys are valid 3-digit codes or start-end ranges', invalidKeys, 0);
+    assertEqual('All country entries have country, flag, region, and currency', missingFields, 0);
+    assertEqual('All country entries resolve in bundled country-data.js', missingCountryData, 0);
+  });
+
+  // ============================================================
+  // 8. Security & Offline PWA Invariants
+  // ============================================================
+  await group('Security & Offline PWA Invariants', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    const appJs = fs.readFileSync(path.join(ROOT_DIR, 'app.js'), 'utf8');
+    const swJs = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+
+    assertTrue('index.html declares a Content-Security-Policy',
+      indexHtml.includes('http-equiv="Content-Security-Policy"'));
+    assertFalse('index.html has zero external https:// <script> or <link> tags',
+      /<(script|link)\b[^>]*\b(src|href)=["']https?:\/\//i.test(indexHtml));
+    assertFalse('index.html has zero inline <script> blocks',
+      /<script\b(?![^>]*\bsrc=)[^>]*>/i.test(indexHtml));
+    assertFalse('index.html has zero inline on*= event handlers',
+      /\son[a-z]+\s*=/i.test(indexHtml));
+
+    assertFalse('app.js has no eval() calls', /\beval\s*\(/.test(appJs));
+    assertFalse('app.js has no new Function() calls', /\bnew\s+Function\s*\(/.test(appJs));
+    assertFalse('app.js has no innerHTML assignments', /\.innerHTML\s*=/.test(appJs));
+
+    const shellMatch = swJs.match(/const\s+SHELL_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+    assertTrue('sw.js defines SHELL_ASSETS', Boolean(shellMatch));
+    const assetPaths = shellMatch
+      ? [...shellMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1])
+      : [];
+    const missingAssets = assetPaths.filter(rel => {
+      if (rel === './') return !fs.existsSync(path.join(ROOT_DIR, 'index.html'));
+      return !fs.existsSync(path.join(ROOT_DIR, rel.replace(/^\.\//, '')));
+    });
+    assertEqual('All sw.js SHELL_ASSETS exist on disk', missingAssets, []);
+  });
+
+  // ============================================================
+  // 9. Engine lookup() Offline & Failure Resilience
+  // ============================================================
+  await group('Engine lookup() Offline & Failure Resilience', async () => {
+    const offlineRes = await lookup('4006381333931', { fetchProduct: false });
+    assertEqual('Offline lookup validates EAN-13', offlineRes.isValid, true);
+    assertEqual('Offline lookup resolves Germany', offlineRes.gs1.country, 'Germany');
+    assertTrue('Offline lookup includes bundled country details', Boolean(offlineRes.countryDetails));
+    assertEqual('Offline lookup skips product fetch', offlineRes.product, null);
+
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error('Simulated network failure'); };
+    try {
+      const resilientRes = await lookup('8941100500123', { fetchProduct: true });
+      assertEqual('Network-failure lookup still resolves Bangladesh', resilientRes.gs1.country, 'Bangladesh');
+      assertTrue('Network-failure lookup still includes bundled country details', Boolean(resilientRes.countryDetails));
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 
   // ============================================================

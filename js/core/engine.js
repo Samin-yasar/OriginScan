@@ -113,9 +113,9 @@ async function lookup(rawBarcode, options = {}) {
     }
   }
 
-  // ── Tier 3: REST Countries API (online, optional) ─────────────────────────────
+  // ── Tier 3: Country details (bundled offline first, REST Countries online fallback) ──
   let countryDetails = null;
-  if (gs1 && gs1.countries && gs1.countries.length > 1 && (typeof navigator === 'undefined' || navigator.onLine)) {
+  if (gs1 && gs1.countries && gs1.countries.length > 1) {
     try {
       const members = await Promise.all(
         gs1.countries.map(async (c) => {
@@ -145,7 +145,7 @@ async function lookup(rawBarcode, options = {}) {
     } catch (err) {
       console.warn('[OriginScan] Multi-country lookup failed:', err.message);
     }
-  } else if (gs1 && gs1.apiName && (typeof navigator === 'undefined' || navigator.onLine)) {
+  } else if (gs1 && gs1.apiName) {
     countryDetails = await _fetchCountryDetails(gs1.apiName);
   }
 
@@ -179,6 +179,7 @@ async function _fetchCountryDetails(countryName) {
   }
 
   // 3. Fallback to online query only if country is not in the bundled dataset
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
   try {
     const encoded = encodeURIComponent(countryName);
     const apiKey = globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY;

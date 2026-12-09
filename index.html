@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://openlibrary.org https://api.restcountries.com https://nominatim.openstreetmap.org https://formsubmit.co; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://openlibrary.org https://api.restcountries.com https://nominatim.openstreetmap.org https://formsubmit.co; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co;">
     <title>OriginScan — Barcode Product Origin Scanner</title>
     <meta name="description"
         content="Client-side barcode scanner that looks up GS1 registration countries offline and queries Open Food Facts to distinguish barcode registration from actual manufacturing origin.">
@@ -18,8 +18,7 @@
     <!-- Styles -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="./js/vendor/fontawesome/css/all.min.css">
     <script src="./js/vendor/leaflet/leaflet.js"></script>
 </head>
 
@@ -32,16 +31,6 @@
     </div>
 
     <div id="reading-guide" class="reading-guide" style="display: none;"></div>
-
-    <div class="bg-animation"></div>
-
-    <div class="particles-container">
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-    </div>
 
     <nav class="navbar">
         <div class="nav-container">
@@ -168,8 +157,17 @@
                         </button>
                     </div>
 
+                    <div id="scanner-recovery-notice" class="scanner-recovery-notice" style="display:none;" role="status" aria-live="polite"></div>
                     <div id="scanner-error" class="error-message" role="alert"></div>
                     <div id="manual-input-error" class="error-message" role="alert"></div>
+
+                    <div class="example-barcodes" aria-label="Example barcodes">
+                        <span class="example-label">Try:</span>
+                        <button type="button" class="example-chip" data-barcode="4006381333931">4006381333931 (DE)</button>
+                        <button type="button" class="example-chip" data-barcode="9780132350884">9780132350884 (ISBN)</button>
+                        <button type="button" class="example-chip" data-barcode="5449000000996">5449000000996 (BE/LU)</button>
+                        <button type="button" class="example-chip" data-barcode="8941100500123">8941100500123 (BD)</button>
+                    </div>
                 </div>
 
                 <div class="file-input-section" style="margin-top: 20px;">
@@ -193,10 +191,27 @@
                 <div id="country-info" class="country-display">
                     <div class="placeholder-state">
                         <div class="placeholder-icon">
-                            <i class="fas fa-search"></i>
+                            <i class="fas fa-compass" aria-hidden="true"></i>
                         </div>
-                        <h3>Your result will appear here</h3>
-                        <p>Scan or enter a barcode to begin.</p>
+                        <h3>What a scan can tell you</h3>
+                        <p class="placeholder-lead">
+                            Scan a product barcode, paste a number, or try an example to see where its code was registered
+                            and what the label reports.
+                        </p>
+                        <ul class="placeholder-guide">
+                            <li>
+                                <strong>GS1 registration country (offline):</strong>
+                                <span>The first three digits identify the national GS1 office that issued the barcode.</span>
+                            </li>
+                            <li>
+                                <strong>Product &amp; label origin (online):</strong>
+                                <span>When online, Open Food Facts or Open Library adds product details and any label-reported origin.</span>
+                            </li>
+                            <li>
+                                <strong>Why they can differ:</strong>
+                                <span>A brand may register its barcode in one country while manufacturing in another.</span>
+                            </li>
+                        </ul>
                     </div>
 
                     <div id="country-result" class="country-result" style="display: none;">
@@ -219,6 +234,8 @@
                                 </span>
                             </div>
                         </div>
+
+                        <p id="gs1-plain-explainer" class="gs1-plain-explainer"></p>
 
                         <div class="country-stats">
                             <div class="stat-row">
@@ -258,6 +275,9 @@
                                     <!-- Declared physical manufacturing origin (from product label) -->
                                     <span id="product-origin-badge" class="product-origin-badge"
                                         style="display:none;"></span>
+                                    <p id="product-origin-note" class="product-origin-note" style="display:none;">
+                                        Reported on the product label via community data; it may not confirm the exact manufacturing location.
+                                    </p>
                                     <a id="product-off-link" class="product-off-link" href="#" target="_blank"
                                         rel="noopener noreferrer" style="display:none;">
                                         <i class="fas fa-external-link-alt"></i> View on Open Food Facts
@@ -490,6 +510,16 @@
             <div class="modal-body">
                 <div class="changelog-list">
                     <div class="changelog-entry">
+                        <h4>Version 1.8.0</h4>
+                        <span class="changelog-date">December 10, 2026</span>
+                        <ul>
+                            <li><span class="badge new">Scanner</span> Replaced external scanner script with native <code>BarcodeDetector</code> and self-hosted <code>zxing-wasm</code>, plus 1D Retail vs. All/2D mode and a camera lens selector.</li>
+                            <li><span class="badge improvement">Privacy</span> Self-hosted all scripts, stylesheets, icons, and maps locally with zero third-party asset CDNs and a strict Content Security Policy.</li>
+                            <li><span class="badge improvement">UI</span> Balanced desktop and mobile layouts with a warm ivory &amp; deep-green palette, story-first origin results, example barcodes, unified footer, and on-site Accessibility page.</li>
+                            <li><span class="badge fix">Security</span> Eliminated DOM <code>innerHTML</code> injection sinks and added recoverable camera fallback prompts.</li>
+                        </ul>
+                    </div>
+                    <div class="changelog-entry">
                         <h4>Version 1.7.0</h4>
                         <span class="changelog-date">October 11, 2026</span>
                         <ul>
@@ -602,27 +632,27 @@
     </div>
 
     <div class="site-footer-wrap">
-        <footer class="policy-notice" aria-label="Legal and disclaimer information">
-            <p class="policy-title"><i class="fas fa-shield-alt" aria-hidden="true"></i> Disclaimer &amp; Legal</p>
-            <p class="policy-disclaimer">
-                GS1 barcode prefixes indicate the country where a barcode was registered, not necessarily where a product
-                was manufactured. Product metadata is sourced from
-                <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
-                when online.
-            </p>
-            <nav class="policy-links" aria-label="Policy and legal pages">
-                <a href="./policy/privacy-notice.html">Privacy Notice</a>
-                <span class="policy-sep" aria-hidden="true">&middot;</span>
-                <a href="./policy/terms-of-service.html">Terms of Service</a>
-                <span class="policy-sep" aria-hidden="true">&middot;</span>
-                <a href="./policy/disclaimer.html">Disclaimer</a>
-                <span class="policy-sep" aria-hidden="true">&middot;</span>
-                <a href="https://github.com/Samin-yasar/OriginScan/blob/main/ACCESSIBILITY.md" target="_blank"
-                    rel="noopener noreferrer">Accessibility</a>
-            </nav>
-        </footer>
+        <footer class="site-footer" aria-label="Disclaimer, legal links, and heritage">
+            <div class="policy-notice">
+                <p class="policy-title"><i class="fas fa-shield-alt" aria-hidden="true"></i> Disclaimer &amp; Legal</p>
+                <p class="policy-disclaimer">
+                    GS1 barcode prefixes indicate the country where a barcode was registered, not necessarily where a
+                    product was manufactured. Product metadata is sourced from
+                    <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+                    when online.
+                </p>
+                <nav class="policy-links" aria-label="Policy and legal pages">
+                    <a href="./policy/privacy-notice.html">Privacy Notice</a>
+                    <span class="policy-sep" aria-hidden="true">&middot;</span>
+                    <a href="./policy/terms-of-service.html">Terms of Service</a>
+                    <span class="policy-sep" aria-hidden="true">&middot;</span>
+                    <a href="./policy/disclaimer.html">Disclaimer</a>
+                    <span class="policy-sep" aria-hidden="true">&middot;</span>
+                    <a href="./policy/accessibility.html">Accessibility</a>
+                </nav>
+            </div>
 
-        <footer class="signature-footer" aria-label="Heritage and credits">
+            <div class="signature-footer">
 
             <!-- Nakshi Kantha SVG Divider -->
             <div class="kantha-divider" aria-hidden="true">
@@ -713,6 +743,8 @@
                     </defs>
                     <rect width="800" height="18" fill="url(#muslin-pat)" />
                 </svg>
+            </div>
+
             </div>
 
         </footer>

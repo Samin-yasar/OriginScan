@@ -4,7 +4,20 @@
 
 **Client-side barcode scanner that looks up GS1 registration countries offline and queries Open Food Facts to distinguish barcode registration from actual manufacturing origin.**
 
-[**View Live Demo**](https://originscan.samin-yasar.dev) · [**Report a Bug**](https://github.com/Samin-yasar/OriginScan/issues) · [**Contributing Guide**](CONTRIBUTING.md) · [**Accessibility**](ACCESSIBILITY.md)
+[**View Live Demo**](https://originscan.samin-yasar.dev) · [**Report a Bug**](https://github.com/Samin-yasar/OriginScan/issues) · [**Contributing Guide**](CONTRIBUTING.md) · [**Accessibility**](policy/accessibility.html) · [**Security**](.github/SECURITY.md)
+
+---
+
+## For Everyone: What OriginScan Does (in Plain English)
+
+When you look at a product barcode (like `4006381333931`), the first few digits identify **where the barcode number was registered** with GS1—not necessarily **where the item was actually manufactured**. A company headquartered in France or Germany can register its barcodes locally and still manufacture in another country.
+
+OriginScan helps you tell the difference in seconds:
+1. **Scan, upload, or type a barcode** — Point your phone camera at a barcode, upload a photo, paste a code, or click one of the built-in example codes.
+2. **See the GS1 registration country immediately (works offline)** — OriginScan checks the barcode's checksum and looks up its GS1 prefix locally on your device.
+3. **Compare with community product data (when online)** — If you're connected to the internet, OriginScan checks open public databases (Open Food Facts, Open Beauty Facts, Open Products Facts, and Open Library for books) to show the product name, photo, and any origin reported on its label—while clearly noting that label data may not confirm the exact factory location.
+
+> **Privacy by design:** OriginScan has no backend server, no user accounts, no analytics, and **zero third-party asset CDNs** (all scripts, WebAssembly decoders, maps, and icons are self-hosted). Your scan history stays only in your browser's `localStorage`.
 
 ---
 
@@ -18,16 +31,16 @@ OriginScan solves this with a **Multi-Tier Resolution Engine**:
 3. **Open Product Database (Tier 2)**: Queries the public Open Food Facts crowd-sourced database (with local in-memory LRU caching) to fetch actual product names, brands, images, and **declared manufacturing origins**.
 4. **Origin Transparency**: Separates the GS1 registration country from product-database origin information, which may describe ingredients rather than manufacturing.
 
-> **No proprietary backend.** OriginScan has no server of its own. The GS1 prefix table is bundled in `js/core/gs1-registry.js` and resolved 100% locally. Product lookups go to two public, unauthenticated APIs — Open Food Facts (`world.openfoodfacts.org`) and Open Library (`openlibrary.org`). The "Report suspicious result" form is processed by [FormSubmit](https://formsubmit.co) and e-mailed to the project maintainer; no data is stored by OriginScan itself.
+> **No proprietary backend.** OriginScan has no server of its own. The GS1 prefix table (`js/core/gs1-registry.js`) and country metadata (`js/core/country-data.js`) are bundled and resolved 100% locally. When online, product lookups query public, unauthenticated APIs — [Open Food Facts](https://world.openfoodfacts.org/), [Open Beauty Facts](https://world.openbeautyfacts.org/), [Open Products Facts](https://world.openproductsfacts.org/), and [Open Library](https://openlibrary.org/). Map tiles and country geocoding use OpenStreetMap / Nominatim when the map is opened. The optional "Report suspicious" form is submitted via [FormSubmit](https://formsubmit.co) to the project maintainer.
 
 ---
 
 ## Features
 
 * **Multi-Input Scanning**:
-    * **Live Camera Scan**: Real-time detection using html5-qrcode with BarcodeDetector API acceleration where supported.
-    * **File Upload**: Scan barcodes directly from images (JPG, PNG).
-    * **Manual Entry & Paste**: Type or paste barcodes with automatic whitespace and dash stripping.
+    * **Live Camera Scan**: Real-time detection using the browser's native `BarcodeDetector` API where supported, with a self-hosted `zxing-wasm` (ZXing-C++ WebAssembly) fallback—no external script CDNs. Includes a **1D Retail (Fast)** strip mode, **All / 2D** mode, camera lens selector, torch, zoom, and tap-to-focus.
+    * **File Upload & Paste**: Scan barcodes directly from images (JPG, PNG) or paste codes/URLs.
+    * **Manual Entry & Examples**: Type or paste barcodes (with automatic whitespace/dash stripping and GS1 Digital Link / DataMatrix extraction) or try one-click example codes.
 * **Accuracy & Validation**:
     * **GS1 Mod-10 Checksum Algorithm**: Instantly warns if a barcode is mistyped, tampered, or invalid, showing the expected check digit.
     * **Format Support**: EAN-13, UPC-A (auto-normalised), UPC-E (zero-expansion algorithm), and EAN-8.
@@ -51,20 +64,24 @@ OriginScan solves this with a **Multi-Tier Resolution Engine**:
 
 ```
 OriginScan/
-├── app.js                   # Application coordinator & UI event handlers
-├── index.html               # Main layout and accessible markup
-├── style.css                # Responsive styles & design system
+├── index.html                   # App shell, strict CSP, and accessible markup
+├── app.js                       # UI coordinator, native/WASM camera loop, and map
+├── style.css                    # Responsive design system & heritage footer
+├── sw.js                        # Service worker for offline PWA support
+├── manifest.json                # Web app manifest
 ├── js/
-│   └── core/
-│       ├── validator.js     # Mod-10 check digit, UPC-E expander, format normalizer
-│       ├── gs1-registry.js  # GS1 prefix table (offline lookup, 150+ ranges)
-│       ├── product-api.js   # Product APIs (Open Food Facts, Open Library) with LRU caching
-│       └── engine.js        # Multi-tier lookup orchestrator
+│   ├── pwa.js                   # Install prompt & SW update banner
+│   ├── core/
+│   │   ├── validator.js         # Mod-10 check digit, UPC-E expander, 2D payload parser
+│   │   ├── gs1-registry.js      # GS1 prefix table (offline lookup, 150+ ranges)
+│   │   ├── country-data.js      # Bundled country metadata (region, currency, coords)
+│   │   ├── product-api.js       # Public product & book APIs with LRU caching
+│   │   └── engine.js            # Multi-tier lookup orchestrator
+│   └── vendor/                  # Self-hosted barcode-detector + zxing_reader.wasm, Leaflet, Font Awesome
 ├── tests/
-│   └── test-suite.js        # Zero-dependency Node.js test suite (46+ assertions)
-├── policy/                  # Privacy notice, Terms of Service, Disclaimer
-└── .github/
-    └── ISSUE_TEMPLATE/      # Structured bug report & feature request templates
+│   └── test-suite.js            # Zero-dependency Node.js test suite (101 assertions)
+├── policy/                      # Privacy Notice, Terms of Service, Disclaimer, Accessibility
+└── .github/                     # SECURITY.md and issue templates
 ```
 
 ---

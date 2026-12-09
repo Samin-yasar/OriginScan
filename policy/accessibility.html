@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>OriginScan Accessibility Statement</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      line-height: 1.6;
+      margin: 0;
+      padding: 0 1rem;
+      background-color: #f0f4f8;
+      color: #1e293b;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background-color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      border-radius: 12px;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1rem;
+      font-weight: 600;
+      color: #2563eb;
+      text-decoration: none;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 4vw, 2.35rem);
+      color: #1e3a8a;
+      margin: 0 0 1rem;
+      text-align: center;
+    }
+
+    h2 {
+      font-size: 1.45rem;
+      color: #1e3a8a;
+      margin-top: 2rem;
+      border-bottom: 2px solid #3b82f6;
+      padding-bottom: 0.45rem;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      color: #1e293b;
+      margin-top: 1.5rem;
+    }
+
+    p {
+      margin: 0.9rem 0;
+    }
+
+    ul, ol {
+      margin: 0.9rem 0;
+      padding-left: 1.6rem;
+    }
+
+    li {
+      margin-bottom: 0.45rem;
+    }
+
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      background: #f1f5f9;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+
+    .highlight {
+      background-color: #dbeafe;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      border-left: 4px solid #2563eb;
+    }
+
+    .footer-links {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #64748b;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        margin: 1rem auto;
+        padding: 1.25rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <a class="back-link" href="../index.html">&larr; Back to OriginScan</a>
+
+    <h1>Accessibility Statement</h1>
+
+    <p class="highlight">
+      Accessibility is a core priority for <strong>OriginScan</strong>. We want everyone—including people with
+      disabilities and people using assistive technology—to be able to read, navigate, use, and contribute to this
+      application.
+    </p>
+
+    <p>
+      OriginScan is built as an accessible, client-side product origin scanner with integrated accessibility features,
+      including high-contrast color inversion, dark and light themes, typography size adjustments, a reading guide,
+      optional audio and haptic feedback, and full keyboard navigation.
+    </p>
+
+    <h2>Priorities</h2>
+    <ul>
+      <li><strong>Accessibility target:</strong> We work toward <a href="https://www.w3.org/TR/WCAG22" target="_blank" rel="noopener noreferrer">WCAG 2.2 Level AA</a> as our guiding standard.</li>
+      <li><strong>Keyboard support:</strong> Every interactive element (camera toggles, file uploads, manual inputs, example chips, history items, modals, and accessibility controls) is reachable and operable via keyboard alone with visible focus indicators. Modals close with the <code>Escape</code> key.</li>
+      <li><strong>Screen reader support:</strong> Semantic HTML, logical heading hierarchy, and ARIA live regions announce scan results, checksum warnings, and errors dynamically.</li>
+      <li><strong>Readable content &amp; visual comfort:</strong> High-contrast color inversion, reading guide, scalable text sizes, descriptive link text, and meaningful <code>alt</code> attributes.</li>
+      <li><strong>Audio &amp; haptic alternatives:</strong> Confirmation chimes and vibration alerts are paired with clear visual status indicators.</li>
+      <li><strong>Language declaration:</strong> Bengali cultural labels and English content are marked clearly for assistive technologies.</li>
+    </ul>
+
+    <h2>Supported Environments</h2>
+    <ul>
+      <li><strong>Desktop browsers:</strong> Latest two versions of Chrome, Edge, Firefox, and Safari.</li>
+      <li><strong>Mobile browsers:</strong> Latest two versions of Mobile Safari (iOS) and Chrome (Android).</li>
+      <li><strong>Assistive technology:</strong> VoiceOver (macOS / iOS), NVDA (Windows), JAWS (Windows), and TalkBack (Android).</li>
+    </ul>
+    <p>
+      <strong>Notes:</strong> Native <code>BarcodeDetector</code> support varies by browser; OriginScan automatically
+      falls back to a local WebAssembly decoder (<code>zxing-wasm</code>) and provides manual entry and image file
+      upload on all platforms. Camera access requires explicit user permission and an HTTPS or <code>localhost</code> context.
+    </p>
+
+    <h2>Known Limitations</h2>
+    <ul>
+      <li><strong>Camera viewfinder:</strong> While detection results and errors are announced via ARIA live regions, the live camera feed itself is visual; manual barcode entry and image upload are provided as full accessible alternatives.</li>
+      <li><strong>Community product images:</strong> Product photos fetched online from Open Food Facts, Open Beauty Facts, Open Products Facts, or Open Library are community-sourced and may vary in detail.</li>
+    </ul>
+
+    <h2>Reporting Accessibility Issues</h2>
+    <p>
+      If you encounter an accessibility barrier in OriginScan, please let us know—we treat accessibility reports as
+      valuable expertise:
+    </p>
+    <ol>
+      <li>Open an issue on GitHub at <a href="https://github.com/Samin-yasar/OriginScan/issues/new" target="_blank" rel="noopener noreferrer">OriginScan Issues</a>.</li>
+      <li>Include what you were trying to do, the section of the app, steps to reproduce, and your OS/browser/assistive technology if known.</li>
+    </ol>
+
+    <h3>Resolution Targets</h3>
+    <ul>
+      <li><strong>Critical:</strong> Targeted resolution within 30 days.</li>
+      <li><strong>Serious:</strong> Targeted resolution within 60 days.</li>
+      <li><strong>Moderate / Minor:</strong> Targeted resolution within 90 days.</li>
+    </ul>
+
+    <div class="footer-links">
+      <a href="../index.html">OriginScan</a> &middot;
+      <a href="./privacy-notice.html">Privacy Notice</a> &middot;
+      <a href="./terms-of-service.html">Terms of Service</a> &middot;
+      <a href="./disclaimer.html">Disclaimer</a>
+    </div>
+  </main>
+</body>
+
+</html>

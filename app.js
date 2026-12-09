@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- DOM Elements ---
   const htmlRoot = document.getElementById('html-root');
   const scannerErrorElement = document.getElementById('scanner-error');
+  const scannerRecoveryNotice = document.getElementById('scanner-recovery-notice');
   const manualInputErrorElement = document.getElementById('manual-input-error');
   const countryInfoDisplay = document.getElementById('country-info');
   const placeholderState = countryInfoDisplay.querySelector('.placeholder-state');
@@ -108,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const FORMATS_ALL = [
     'ean_13', 'upc_a', 'ean_8', 'upc_e', 'code_128',
     'code_39', 'code_93', 'codabar',
-    'qr_code', 'data_matrix', 'aztec', 'pdf_417'
+    'qr_code', 'data_matrix', 'aztec', 'pdf417'
   ];
 
   let scanCount = parseInt(localStorage.getItem('scanCount') || '0');
@@ -419,9 +420,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function showCameraRecoveryNotice(message) {
+    if (!scannerRecoveryNotice) return;
+    scannerRecoveryNotice.textContent = message;
+    scannerRecoveryNotice.style.display = message ? 'block' : 'none';
+    if (message && manualInput) {
+      manualInput.focus({ preventScroll: true });
+    }
+  }
+
   function displayScanResult(result) {
     if (placeholderState) placeholderState.style.display = 'none';
-    if (countryResultDisplay) countryResultDisplay.style.display = 'block';
+    if (countryResultDisplay) {
+      countryResultDisplay.style.display = 'none';
+      void countryResultDisplay.offsetWidth;
+      countryResultDisplay.style.display = 'block';
+    }
     if (shareResultBtn) shareResultBtn.style.display = 'inline-flex';
 
     const gs1 = result.gs1;
@@ -433,6 +447,20 @@ document.addEventListener('DOMContentLoaded', () => {
     countryFlagElement.textContent = gs1 ? gs1.flag : '❓';
     countryNameElement.textContent = gs1 ? gs1.country : 'Unknown Origin';
     countryCodeElement.textContent = `GS1 Prefix: ${barcode.slice(0, 3)} · ${result.format}`;
+
+    const gs1PlainExplainer = document.getElementById('gs1-plain-explainer');
+    if (gs1PlainExplainer) {
+      if (gs1 && gs1.found && gs1.type === 'country') {
+        gs1PlainExplainer.textContent = `This barcode number was issued by the GS1 member office in ${gs1.country}. It identifies where the code was registered—not necessarily where the product was made.`;
+        gs1PlainExplainer.style.display = 'block';
+      } else if (gs1 && gs1.found && gs1.note) {
+        gs1PlainExplainer.textContent = gs1.note;
+        gs1PlainExplainer.style.display = 'block';
+      } else {
+        gs1PlainExplainer.textContent = 'This prefix is not assigned to a national GS1 office in the offline registry.';
+        gs1PlainExplainer.style.display = 'block';
+      }
+    }
 
     // ── Checksum warning ──
     const checksumWarning = document.getElementById('checksum-warning');
@@ -477,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (multiCountrySection && multiCountryCards) {
       const isMulti = (gs1 && gs1.countries && gs1.countries.length > 1);
       if (isMulti) {
-        multiCountryCards.innerHTML = '';
+        multiCountryCards.replaceChildren();
         const memberData = (countryDetails && countryDetails.members) ? countryDetails.members : gs1.countries;
 
         memberData.forEach(member => {
@@ -488,29 +516,46 @@ document.addEventListener('DOMContentLoaded', () => {
           const capStr = member.capital || 'N/A';
           const currStr = member.currencies || gs1.currency || 'EUR';
 
-          card.innerHTML = `
-            <div class="multi-country-card-header">
-              <span class="multi-country-card-flag">${member.flag}</span>
-              <span class="multi-country-card-name">${member.name}</span>
-            </div>
-            <div class="multi-country-card-meta">
-              <div><span class="label">Capital:</span> <span class="value">${capStr}</span></div>
-              <div><span class="label">Population:</span> <span class="value">${popStr}</span></div>
-              <div><span class="label">Currency:</span> <span class="value">${currStr}</span></div>
-            </div>
-            <button class="btn-country-map" data-country="${member.apiName || member.name}" title="Center ${member.name} on map">
-              <i class="fas fa-map-marker-alt"></i> View on Map
-            </button>
-          `;
+          const header = document.createElement('div');
+          header.className = 'multi-country-card-header';
+          const flagSpan = document.createElement('span');
+          flagSpan.className = 'multi-country-card-flag';
+          flagSpan.textContent = member.flag || '';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'multi-country-card-name';
+          nameSpan.textContent = member.name || '';
+          header.append(flagSpan, nameSpan);
 
-          const mapBtn = card.querySelector('.btn-country-map');
-          if (mapBtn) {
-            mapBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              focusCountryOnMap(member.apiName || member.name);
-            });
-          }
+          const meta = document.createElement('div');
+          meta.className = 'multi-country-card-meta';
+          const addMetaRow = (labelText, valueText) => {
+            const row = document.createElement('div');
+            const label = document.createElement('span');
+            label.className = 'label';
+            label.textContent = labelText;
+            const value = document.createElement('span');
+            value.className = 'value';
+            value.textContent = valueText;
+            row.append(label, ' ', value);
+            meta.appendChild(row);
+          };
+          addMetaRow('Capital:', capStr);
+          addMetaRow('Population:', popStr);
+          addMetaRow('Currency:', currStr);
 
+          const mapBtn = document.createElement('button');
+          mapBtn.className = 'btn-country-map';
+          mapBtn.title = `Center ${member.name} on map`;
+          const mapIcon = document.createElement('i');
+          mapIcon.className = 'fas fa-map-marker-alt';
+          mapIcon.setAttribute('aria-hidden', 'true');
+          mapBtn.append(mapIcon, ' View on Map');
+          mapBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            focusCountryOnMap(member.apiName || member.name);
+          });
+
+          card.append(header, meta, mapBtn);
           multiCountryCards.appendChild(card);
         });
 
@@ -549,12 +594,15 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
 
+        const productOriginNote = document.getElementById('product-origin-note');
         if (productOriginBadge) {
           if (product.declaredOrigin) {
             productOriginBadge.textContent = `📍 Reported origin: ${product.declaredOrigin}`;
             productOriginBadge.style.display = 'inline-block';
+            if (productOriginNote) productOriginNote.style.display = 'block';
           } else {
             productOriginBadge.style.display = 'none';
+            if (productOriginNote) productOriginNote.style.display = 'none';
           }
         }
 
@@ -1032,7 +1080,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      updateErrorElement(scannerErrorElement, "Camera API is unavailable in this browser.");
+      showCameraRecoveryNotice('Camera scanning is unavailable in this browser. You can enter a barcode below or upload a barcode photo.');
+      updateScanStatus('Manual / upload ready', 'ready');
       return;
     }
 
@@ -1049,14 +1098,14 @@ document.addEventListener('DOMContentLoaded', () => {
             audio: false
           });
         } catch (fallbackErr) {
-          console.error("Failed to start scanner:", fallbackErr);
-          updateErrorElement(scannerErrorElement, `Scanner failed: ${fallbackErr.message}`);
-          updateScanStatus('Scanner failed', 'error');
+          console.warn("Camera unavailable, falling back to manual/upload:", fallbackErr);
+          showCameraRecoveryNotice('No camera was detected. Enter a barcode number below or upload an image to check its origin.');
+          updateScanStatus('Manual / upload ready', 'ready');
           return;
         }
       } else if (err.name === 'NotAllowedError') {
-        updateErrorElement(scannerErrorElement, 'Camera access denied. Please allow camera permissions and try again.');
-        updateScanStatus('Scanner failed', 'error');
+        showCameraRecoveryNotice('Camera permission was declined. You can allow access anytime, or type a barcode / upload an image below.');
+        updateScanStatus('Manual / upload ready', 'ready');
         return;
       } else if (err.name === 'NotReadableError') {
         updateErrorElement(scannerErrorElement, 'Camera is already in use by another application.');
@@ -1220,8 +1269,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Improved Camera Initialization ---
   async function initializeCameras() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-      updateErrorElement(scannerErrorElement, "Camera API is not supported in this browser.");
-      updateScanStatus('Camera error', 'error');
+      showCameraRecoveryNotice('Camera scanning is unavailable here—enter a barcode below or upload a photo.');
+      updateScanStatus('Manual / upload ready', 'ready');
       if (startScanBtn) startScanBtn.disabled = true;
       return;
     }
@@ -1243,9 +1292,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (startScanBtn) startScanBtn.disabled = false;
     } catch (err) {
-      updateErrorElement(scannerErrorElement, `Camera access failed. Please allow camera permissions.`);
-      updateScanStatus('Camera error', 'error');
-      if (startScanBtn) startScanBtn.disabled = true;
+      showCameraRecoveryNotice('Camera access is currently unavailable. Enter a barcode below or upload an image instead.');
+      updateScanStatus('Manual / upload ready', 'ready');
     }
   }
 
@@ -1469,6 +1517,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function clearAllErrors() {
     updateErrorElement(scannerErrorElement, '');
+    showCameraRecoveryNotice('');
     updateErrorElement(manualInputErrorElement, '');
     updateErrorElement(fileInputErrorElement, '');
   }
@@ -1760,6 +1809,14 @@ a.click();
     if (clearInputBtn) clearInputBtn.addEventListener('click', clearManualInput);
     if (manualInput) manualInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') handleBarcodeSubmission(manualInput.value);
+    });
+    document.querySelectorAll('.example-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const code = chip.dataset.barcode;
+        if (!code) return;
+        if (manualInput) manualInput.value = code;
+        handleBarcodeSubmission(code);
+      });
     });
 
     // Map Controls

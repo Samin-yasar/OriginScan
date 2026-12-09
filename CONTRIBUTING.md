@@ -10,21 +10,26 @@ OriginScan is intentionally a zero-build, zero-dependency web app. There is no w
 
 ```
 originscan/
-├── index.html          # App shell — UI structure
-├── app.js              # App layer — wires UI to core engine
-├── style.css           # All styles
-├── countries.js        # Legacy prefix map (still imported by old paths)
+├── index.html          # App shell, strict CSP, and UI structure
+├── app.js              # App layer — native/WASM scanner, map, and UI wiring
+├── style.css           # Responsive styles & design system
+├── sw.js               # Service worker for offline PWA caching
+├── manifest.json       # Web app manifest
 │
-├── js/core/
-│   ├── validator.js    # GS1 Mod-10 checksum + format normaliser
-│   ├── gs1-registry.js # Comprehensive GS1 prefix database
-│   ├── product-api.js  # Open Food Facts / Open Products Facts client
-│   └── engine.js       # Multi-tier lookup orchestrator
+├── js/
+│   ├── pwa.js          # Install prompt & SW update banner
+│   ├── core/
+│   │   ├── validator.js    # GS1 Mod-10 checksum + format normaliser
+│   │   ├── gs1-registry.js # Comprehensive GS1 prefix database
+│   │   ├── country-data.js # Bundled country metadata
+│   │   ├── product-api.js  # Open Food/Beauty/Products Facts & Open Library client
+│   │   └── engine.js       # Multi-tier lookup orchestrator
+│   └── vendor/         # Self-hosted barcode-detector, zxing_reader.wasm, Leaflet, Font Awesome
 │
 ├── tests/
 │   └── test-suite.js   # Plain Node.js tests (no framework)
 │
-└── policy/             # Legal pages (ToS, Privacy Notice, Disclaimer)
+└── policy/             # Legal & accessibility pages (ToS, Privacy, Disclaimer, Accessibility)
 ```
 
 ---
@@ -62,7 +67,7 @@ Expected output:
   ✅ STABILO EAN-13 (4006381333931) — valid
   ✅ ...
 
-Results: 30 passed, 0 failed
+Results: 101 passed, 0 failed
 All tests passed! ✅
 ```
 
