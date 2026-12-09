@@ -12,20 +12,34 @@
  *     (live data should always be fresh; network failure degrades gracefully).
  */
 
-const CACHE_NAME    = 'originscan-v1.7.0';
+const CACHE_NAME    = 'originscan-v1.8.1';
 const SHELL_ASSETS  = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './countries.js',
   './manifest.json',
   './assets/vectors/shapla.svg',
   './assets/vectors/ilish.svg',
   './assets/preview.png',
   './js/core/validator.js',
   './js/core/gs1-registry.js',
+  './js/core/country-data.js',
   './js/core/product-api.js',
-  './js/core/engine.js'
+  './js/core/engine.js',
+  './js/pwa.js',
+  './js/vendor/barcode-detector.js',
+  './js/vendor/zxing-exported.js',
+  './js/vendor/zxing_reader.wasm',
+  './js/vendor/leaflet/leaflet.js',
+  './js/vendor/leaflet/leaflet.css',
+  './js/vendor/leaflet/images/marker-icon.png',
+  './js/vendor/leaflet/images/marker-icon-2x.png',
+  './js/vendor/leaflet/images/marker-shadow.png',
+  './policy/privacy-notice.html',
+  './policy/terms-of-service.html',
+  './policy/disclaimer.html'
 ];
 
 // CDN hosts whose resources we should cache on first fetch
@@ -75,6 +89,13 @@ self.addEventListener('activate', event => {
       )
     ).then(() => self.clients.claim())
   );
+});
+
+// ── Message — handle SKIP_WAITING from the update toast ───────────────────
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // ── Fetch — route requests by strategy ────────────────────────────────────

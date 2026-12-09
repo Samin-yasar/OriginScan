@@ -6,10 +6,12 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui", "browser"],
   "orientation": "portrait-primary",
   "background_color": "#0b1220",
   "theme_color": "#2563eb",
   "lang": "en",
+  "dir": "ltr",
   "categories": ["utilities", "shopping"],
   "icons": [
     {
@@ -25,7 +27,15 @@
       "purpose": "any maskable"
     }
   ],
-  "screenshots": [],
+  "screenshots": [
+    {
+      "src": "assets/preview.png",
+      "sizes": "2560x3522",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "OriginScan — Barcode origin scanner home screen"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Scan Barcode",
@@ -34,5 +44,15 @@
       "url": "./?action=scan",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "text": "barcode"
+    }
+  },
+  "edge_side_panel": {
+    "preferred_width": 480
+  }
 }

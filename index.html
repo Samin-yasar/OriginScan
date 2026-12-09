@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://openlibrary.org https://api.restcountries.com https://nominatim.openstreetmap.org https://formsubmit.co; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co;">
     <title>OriginScan — Barcode Product Origin Scanner</title>
     <meta name="description"
         content="Client-side barcode scanner that looks up GS1 registration countries offline and queries Open Food Facts to distinguish barcode registration from actual manufacturing origin.">
@@ -16,11 +17,10 @@
     <meta name="apple-mobile-web-app-title" content="OriginScan">
     <!-- Styles -->
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="./js/vendor/leaflet/leaflet.css" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="./js/vendor/leaflet/leaflet.js"></script>
 </head>
 
 <body>
@@ -84,7 +84,25 @@
                 </div>
 
                 <div class="scanner-container">
-                    <div id="reader" class="camera-view">
+                    <div class="scan-mode-bar" role="group" aria-label="Barcode scan mode">
+                        <button type="button" id="mode-1d" class="scan-mode-btn active" data-mode="1d" aria-pressed="true">
+                            <i class="fas fa-barcode" aria-hidden="true"></i>
+                            <span>1D Retail (Fast)</span>
+                        </button>
+                        <button type="button" id="mode-all" class="scan-mode-btn" data-mode="all" aria-pressed="false">
+                            <i class="fas fa-qrcode" aria-hidden="true"></i>
+                            <span>All / 2D</span>
+                        </button>
+                    </div>
+
+                    <div id="reader" class="camera-view" data-scan-mode="1d">
+                        <video id="scanner-video" playsinline muted autoplay style="display: none;"></video>
+                        <div class="scan-reticle" aria-hidden="true">
+                            <div class="reticle-box">
+                                <div class="reticle-laser"></div>
+                            </div>
+                            <span class="reticle-hint">Align barcode inside the strip</span>
+                        </div>
                         <div class="camera-overlay">
                             <div class="scan-frame">
                                 <div class="corner top-left"></div>
@@ -113,6 +131,8 @@
                             <i class="fas fa-sync-alt"></i>
                             <span>Switch Camera</span>
                         </button>
+                        <select id="camera-select" class="camera-select" aria-label="Select camera"
+                            style="display: none;"></select>
                         <!-- Torch button: only shown when camera hardware supports it -->
                         <button id="toggle-torch" class="btn btn-outline" style="display: none;"
                             title="Toggle flashlight" aria-pressed="false">
@@ -135,7 +155,8 @@
 
                     <div class="input-group">
                         <div class="input-container">
-                            <input type="text" id="manual-input" placeholder="Enter barcode number"
+                            <input type="text" id="manual-input" inputmode="numeric" pattern="[0-9]*"
+                                enterkeyhint="search" autocomplete="off" placeholder="Enter barcode number"
                                 aria-describedby="manual-input-error">
                             <button id="clear-input" class="clear-btn" aria-label="Clear input">
                                 <i class="fas fa-times"></i>
@@ -295,8 +316,7 @@
                                 <i class="fas fa-download"></i>
                                 <span>Export data</span>
                             </button>
-                            <button class="action-btn secondary"
-                                onclick="document.getElementById('scan-history').open = true; document.getElementById('scan-history-list').scrollIntoView({ behavior: 'smooth' });">
+                            <button id="open-scan-history" class="action-btn secondary">
                                 <i class="fas fa-history"></i>
                                 <span>Scan history</span>
                             </button>
@@ -581,95 +601,122 @@
         </div>
     </div>
 
-    <footer class="policy-notice">
-        <p class="policy-title">Important information</p>
-        <p>By using OriginScan, you agree to the <a href="./policy/terms-of-service.html">Terms of Service</a>.
-            Please review our <a href="./policy/privacy-notice.html">Privacy Notice</a> and <a
-                href="./policy/disclaimer.html">Disclaimer</a>.</p>
-    </footer>
+    <div class="site-footer-wrap">
+        <footer class="policy-notice" aria-label="Legal and disclaimer information">
+            <p class="policy-title"><i class="fas fa-shield-alt" aria-hidden="true"></i> Disclaimer &amp; Legal</p>
+            <p class="policy-disclaimer">
+                GS1 barcode prefixes indicate the country where a barcode was registered, not necessarily where a product
+                was manufactured. Product metadata is sourced from
+                <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+                when online.
+            </p>
+            <nav class="policy-links" aria-label="Policy and legal pages">
+                <a href="./policy/privacy-notice.html">Privacy Notice</a>
+                <span class="policy-sep" aria-hidden="true">&middot;</span>
+                <a href="./policy/terms-of-service.html">Terms of Service</a>
+                <span class="policy-sep" aria-hidden="true">&middot;</span>
+                <a href="./policy/disclaimer.html">Disclaimer</a>
+                <span class="policy-sep" aria-hidden="true">&middot;</span>
+                <a href="https://github.com/Samin-yasar/OriginScan/blob/main/ACCESSIBILITY.md" target="_blank"
+                    rel="noopener noreferrer">Accessibility</a>
+            </nav>
+        </footer>
 
-    <footer class="signature-footer">
+        <footer class="signature-footer" aria-label="Heritage and credits">
 
-        <!-- Nakshi Kantha SVG Divider -->
-        <div class="kantha-divider" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 32" preserveAspectRatio="none" class="kantha-svg">
-                <!-- Repeating diamond-and-cross Kantha stitch motif -->
-                <defs>
-                    <pattern id="kantha-pat" x="0" y="0" width="40" height="32" patternUnits="userSpaceOnUse">
-                        <!-- horizontal threads -->
-                        <line x1="0" y1="16" x2="40" y2="16" stroke="#F42A41" stroke-width="1.2"
-                            stroke-dasharray="3,3" />
-                        <!-- diamond outline -->
-                        <polygon points="20,4 34,16 20,28 6,16" fill="none" stroke="#F42A41" stroke-width="1.4" />
-                        <!-- inner diamond -->
-                        <polygon points="20,10 26,16 20,22 14,16" fill="#F42A41" opacity="0.55" />
-                        <!-- cross stitches at corners -->
-                        <line x1="6" y1="12" x2="10" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
-                        <line x1="6" y1="20" x2="10" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
-                        <line x1="34" y1="12" x2="30" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
-                        <line x1="34" y1="20" x2="30" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
-                        <!-- top/bottom border stitch lines -->
-                        <line x1="0" y1="3" x2="40" y2="3" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,4"
-                            opacity="0.5" />
-                        <line x1="0" y1="29" x2="40" y2="29" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,4"
-                            opacity="0.5" />
-                    </pattern>
-                </defs>
-                <rect width="800" height="32" fill="url(#kantha-pat)" />
-            </svg>
-        </div>
-
-        <!-- Cultural icons row -->
-        <div class="cultural-icons" aria-label="Bengali cultural symbols">
-
-            <!-- Shapla (Water Lily) — national flower of Bangladesh -->
-            <div class="cultural-icon-wrap" title="Shapla — National Flower">
-                <img class="cultural-icon" src="./assets/vectors/shapla.svg"
-                    alt="Shapla — national flower of Bangladesh" draggable="false">
-                <span class="cultural-label">শাপলা</span>
+            <!-- Nakshi Kantha SVG Divider -->
+            <div class="kantha-divider" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 32" preserveAspectRatio="none"
+                    class="kantha-svg">
+                    <!-- Repeating diamond-and-cross Kantha stitch motif -->
+                    <defs>
+                        <pattern id="kantha-pat" x="0" y="0" width="40" height="32" patternUnits="userSpaceOnUse">
+                            <!-- horizontal threads -->
+                            <line x1="0" y1="16" x2="40" y2="16" stroke="#F42A41" stroke-width="1.2"
+                                stroke-dasharray="3,3" />
+                            <!-- diamond outline -->
+                            <polygon points="20,4 34,16 20,28 6,16" fill="none" stroke="#F42A41" stroke-width="1.4" />
+                            <!-- inner diamond -->
+                            <polygon points="20,10 26,16 20,22 14,16" fill="#F42A41" opacity="0.55" />
+                            <!-- cross stitches at corners -->
+                            <line x1="6" y1="12" x2="10" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
+                            <line x1="6" y1="20" x2="10" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
+                            <line x1="34" y1="12" x2="30" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
+                            <line x1="34" y1="20" x2="30" y2="16" stroke="#fff" stroke-width="0.9" opacity="0.7" />
+                            <!-- top/bottom border stitch lines -->
+                            <line x1="0" y1="3" x2="40" y2="3" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,4"
+                                opacity="0.5" />
+                            <line x1="0" y1="29" x2="40" y2="29" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,4"
+                                opacity="0.5" />
+                        </pattern>
+                    </defs>
+                    <rect width="800" height="32" fill="url(#kantha-pat)" />
+                </svg>
             </div>
 
-            <!-- Ilish (Hilsa Fish) — national fish of Bangladesh -->
-            <div class="cultural-icon-wrap" title="Ilish — National Fish">
-                <img class="cultural-icon cultural-icon--wide" src="./assets/vectors/ilish.svg"
-                    alt="Ilish — national fish of Bangladesh" draggable="false">
-                <span class="cultural-label">ইলিশ</span>
+            <!-- Cultural icons row -->
+            <div class="cultural-icons" aria-label="Bengali cultural symbols">
+
+                <!-- Shapla (Water Lily) — national flower of Bangladesh -->
+                <div class="cultural-icon-wrap" title="Shapla — National Flower">
+                    <img class="cultural-icon" src="./assets/vectors/shapla.svg"
+                        alt="Shapla — national flower of Bangladesh" draggable="false">
+                    <span class="cultural-label">শাপলা</span>
+                </div>
+
+                <!-- Ilish (Hilsa Fish) — national fish of Bangladesh -->
+                <div class="cultural-icon-wrap" title="Ilish — National Fish">
+                    <img class="cultural-icon cultural-icon--wide" src="./assets/vectors/ilish.svg"
+                        alt="Ilish — national fish of Bangladesh" draggable="false">
+                    <span class="cultural-label">ইলিশ</span>
+                </div>
+
             </div>
 
-        </div>
+            <!-- Signature text & credits -->
+            <div class="sig-text">
+                <p class="sig-heritage">তৈরি হয়েছে বাংলাদেশে — Made with care in Bangladesh</p>
+                <p class="sig-credit">
+                    Built by <a class="sig-inline-link" href="https://github.com/Samin-yasar" target="_blank"
+                        rel="noopener noreferrer">Samin Yasar</a>
+                    &middot; Licensed under
+                    <a class="sig-inline-link" href="https://github.com/Samin-yasar/OriginScan/blob/main/LICENSE"
+                        target="_blank" rel="noopener noreferrer">GPL-3.0</a>
+                </p>
+                <div class="sig-actions">
+                    <a class="sig-pill-link" href="https://github.com/Samin-yasar/OriginScan" target="_blank"
+                        rel="noopener noreferrer">
+                        <i class="fab fa-github" aria-hidden="true"></i> OriginScan on GitHub
+                    </a>
+                </div>
+            </div>
 
-        <!-- Signature text -->
-        <div class="sig-text">
-            <p>তৈরি হয়েছে বাংলাদেশে — Made with care in Bangladesh</p>
-            <a href="https://github.com/Samin-yasar/OriginScan" target="_blank" rel="noopener noreferrer">
-                <i class="fab fa-github"></i> OriginScan on GitHub
-            </a>
-        </div>
+            <!-- Bottom Muslin weave border -->
+            <div class="muslin-border" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 18" preserveAspectRatio="none"
+                    class="muslin-svg">
+                    <defs>
+                        <pattern id="muslin-pat" x="0" y="0" width="20" height="18" patternUnits="userSpaceOnUse">
+                            <!-- warp threads (vertical) -->
+                            <line x1="5" y1="0" x2="5" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.25" />
+                            <line x1="10" y1="0" x2="10" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.15" />
+                            <line x1="15" y1="0" x2="15" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.25" />
+                            <!-- weft threads (horizontal) -->
+                            <line x1="0" y1="4" x2="20" y2="4" stroke="#fff" stroke-width="0.6" opacity="0.18" />
+                            <line x1="0" y1="9" x2="20" y2="9" stroke="#fff" stroke-width="0.6" opacity="0.12" />
+                            <line x1="0" y1="14" x2="20" y2="14" stroke="#fff" stroke-width="0.6" opacity="0.18" />
+                            <!-- over-under weave highlights -->
+                            <rect x="3.5" y="2.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
+                            <rect x="8.5" y="7.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
+                            <rect x="13.5" y="12.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
+                        </pattern>
+                    </defs>
+                    <rect width="800" height="18" fill="url(#muslin-pat)" />
+                </svg>
+            </div>
 
-        <!-- Bottom Muslin weave border -->
-        <div class="muslin-border" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 18" preserveAspectRatio="none" class="muslin-svg">
-                <defs>
-                    <pattern id="muslin-pat" x="0" y="0" width="20" height="18" patternUnits="userSpaceOnUse">
-                        <!-- warp threads (vertical) -->
-                        <line x1="5" y1="0" x2="5" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.25" />
-                        <line x1="10" y1="0" x2="10" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.15" />
-                        <line x1="15" y1="0" x2="15" y2="18" stroke="#fff" stroke-width="0.6" opacity="0.25" />
-                        <!-- weft threads (horizontal) -->
-                        <line x1="0" y1="4" x2="20" y2="4" stroke="#fff" stroke-width="0.6" opacity="0.18" />
-                        <line x1="0" y1="9" x2="20" y2="9" stroke="#fff" stroke-width="0.6" opacity="0.12" />
-                        <line x1="0" y1="14" x2="20" y2="14" stroke="#fff" stroke-width="0.6" opacity="0.18" />
-                        <!-- over-under weave highlights -->
-                        <rect x="3.5" y="2.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
-                        <rect x="8.5" y="7.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
-                        <rect x="13.5" y="12.5" width="3" height="3" fill="#fff" opacity="0.12" rx="0.5" />
-                    </pattern>
-                </defs>
-                <rect width="800" height="18" fill="url(#muslin-pat)" />
-            </svg>
-        </div>
-
-    </footer>
+        </footer>
+    </div>
     <div id="loading-overlay" class="loading-overlay" style="display: none;">
         <div class="loading-content">
             <div class="loading-spinner"></div>
@@ -679,17 +726,6 @@
 
     <script type="module" src="countries.js"></script>
     <script type="module" src="app.js"></script>
-
-    <!-- Service Worker registration (non-blocking, module scope) -->
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js', { scope: './' })
-                    .then(reg => console.log('[OriginScan] SW registered, scope:', reg.scope))
-                    .catch(err => console.warn('[OriginScan] SW registration failed:', err));
-            });
-        }
-    </script>
 </body>
 
 </html>
