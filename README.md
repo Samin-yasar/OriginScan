@@ -105,23 +105,6 @@ GS1 does not publish a machine-readable dump of the complete prefix list. The ta
 
 ---
 
-## Optional REST Countries Fallback
-
-Country details are loaded from the bundled dataset first. For countries not included there, the app can use the REST Countries API v5 when the page is configured with an API key before the modules load:
-
-```html
-<script>
-  globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY = 'your-api-key';
-</script>
-<script type="module" src="./app.js"></script>
-```
-
-> ⚠️ **Security notice**: Any value placed here is **publicly visible** to anyone who views the page source or DevTools. Do **not** use a key with billing attached or one that must remain secret. The live demo at `originscan.samin-yasar.dev` does not set this key.
-
-Without this optional key, the app remains fully functional using the bundled country data and simply skips the online fallback.
-
----
-
 ## Local Development
 
 To run this project locally:

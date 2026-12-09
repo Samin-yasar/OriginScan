@@ -12,7 +12,7 @@
  *     (live data should always be fresh; network failure degrades gracefully).
  */
 
-const CACHE_NAME    = 'originscan-v1.9.5';
+const CACHE_NAME    = 'originscan-v1.9.6';
 const SHELL_ASSETS  = [
   './',
   './index.html',
@@ -55,8 +55,7 @@ const LIVE_API_HOSTS = [
   'world.openfoodfacts.org',
   'world.openbeautyfacts.org',
   'world.openproductsfacts.org',
-  'openlibrary.org',
-  'restcountries.com'
+  'openlibrary.org'
 ];
 
 // ── Install — pre-cache the application shell ──────────────────────────────

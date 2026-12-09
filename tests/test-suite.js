@@ -53,7 +53,7 @@ async function runTests() {
   const { validateBarcode, verifyCheckDigit, expandUPCE, extractBarcode } = await import('../js/core/validator.js');
   const { resolvePrefix, RAW_PREFIXES } = await import('../js/core/gs1-registry.js');
   const { getBundledCountryDetails } = await import('../js/core/country-data.js');
-  const { lookup, parseRestCountryResponse, fetchCountryDetails } = await import('../js/core/engine.js');
+  const { lookup, fetchCountryDetails } = await import('../js/core/engine.js');
   const fs = await import('node:fs');
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -246,7 +246,7 @@ async function runTests() {
       SOURCE_META['openlibrary'].url.includes('openlibrary.org/isbn/'), true);
   });
 
-  group('Open Library and REST Countries response parsing', () => {
+  group('Open Library and Bundled Country Data', () => {
     const isbnRecord = {
       title: 'Clean Code',
       publishers: ['Prentice Hall'],
@@ -258,58 +258,13 @@ async function runTests() {
       `https://covers.openlibrary.org/b/id/${isbnRecord.covers[0]}-M.jpg`,
       'https://covers.openlibrary.org/b/id/15126503-M.jpg');
 
-    const country = parseRestCountryResponse([{
-      names: { common: 'South Sudan' },
-      population: 10900000,
-      capitals: [{ name: 'Juba' }],
-      currencies: [{ code: 'SSP', name: 'South Sudanese pound' }],
-      geography: { area: 619745, coordinates: [6.877, 31.307] }
-    }]);
-    assertEqual('REST Countries v5 population is parsed', country.population, 10900000);
-    assertEqual('REST Countries v5 capital is parsed', country.capital, 'Juba');
-    assertEqual('REST Countries v5 currency is parsed',
-      country.currencies, 'South Sudanese pound (SSP)');
-    assertEqual('REST Countries v5 coordinates are parsed', country.latlng, [6.877, 31.307]);
-    assertEqual('REST Countries error payload is rejected',
-      parseRestCountryResponse({ success: false }), null);
+    const germany = fetchCountryDetails('Germany');
+    assertTrue('Bundled country details return population for Germany', typeof germany.population === 'number');
+    assertEqual('Bundled country details return capital for Germany', germany.capital, 'Berlin');
+    assertTrue('Bundled country details return coordinates for Germany', Array.isArray(germany.latlng));
+    assertEqual('Unknown country returns null without hitting network',
+      fetchCountryDetails('Atlantis'), null);
   });
-
-  // Verify the online fallback only runs for a country absent from bundled data.
-  const originalFetch = globalThis.fetch;
-  const originalApiKey = globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY;
-  let onlineRequestUrl = null;
-  try {
-    globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY = 'test-api-key';
-    globalThis.fetch = async (url, options) => {
-      onlineRequestUrl = { url, options };
-      return {
-        ok: true,
-        async json() {
-          return [{
-            names: { common: 'South Sudan' },
-            population: 10900000,
-            capitals: [{ name: 'Juba' }],
-            currencies: [{ code: 'SSP', name: 'South Sudanese pound' }],
-            geography: { area: 619745, coordinates: [6.877, 31.307] }
-          }];
-        }
-      };
-    };
-    const onlineOnlyCountry = await fetchCountryDetails('South Sudan');
-    assertEqual('Online fallback resolves country absent from bundled data',
-      onlineOnlyCountry.capital, 'Juba');
-    assertTrue('Online fallback uses REST Countries v5 endpoint',
-      onlineRequestUrl.url.startsWith('https://api.restcountries.com/countries/v5/name/'));
-    assertEqual('Online fallback sends configured API key',
-      onlineRequestUrl.options.headers.Authorization, 'test-api-key');
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (originalApiKey === undefined) {
-      delete globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY;
-    } else {
-      globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY = originalApiKey;
-    }
-  }
 
   // ============================================================
   // 6. extractBarcode & 2D Barcode Payload Handling

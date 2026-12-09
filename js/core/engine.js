@@ -9,7 +9,7 @@
  *   Tier 1 (always, offline): Validate checksum + GS1 prefix resolution
  *   Tier 2 (online, graceful): Open Food Facts, Open Beauty Facts, Open Library (ISBNs),
  *                               or Open Products Facts — selected by barcode type
- *   Tier 3 (online, graceful): REST Countries API for population & extra country data
+ *   Tier 3 (always, offline): Bundled country metadata (population, capital, currency, coords)
  *
  * The result object is designed to be UI-agnostic — the same engine can be
  * used by the web app, a CLI tool, or any third-party integration.
@@ -20,11 +20,7 @@ import { resolvePrefix } from './gs1-registry.js';
 import { fetchProductData } from './product-api.js';
 import { getBundledCountryDetails } from './country-data.js';
 
-// REST Countries v5 requires an API key. Bundled data remains the primary source.
-const REST_COUNTRIES_URL = 'https://api.restcountries.com/countries/v5';
-
-// Simple in-memory cache for country API results to avoid hammering
-// the REST Countries endpoint on repeated scans from the same country.
+// Simple in-memory cache for bundled country details.
 const countryApiCache = new Map();
 
 /**
@@ -113,24 +109,22 @@ async function lookup(rawBarcode, options = {}) {
     }
   }
 
-  // ── Tier 3: Country details (bundled offline first, REST Countries online fallback) ──
+  // ── Tier 3: Bundled country details (always offline) ────────────────────────
   let countryDetails = null;
   if (gs1 && gs1.countries && gs1.countries.length > 1) {
     try {
-      const members = await Promise.all(
-        gs1.countries.map(async (c) => {
-          const d = await _fetchCountryDetails(c.apiName);
-          return {
-            name: c.name,
-            flag: c.flag,
-            apiName: c.apiName,
-            population: d ? d.population : null,
-            capital: d ? d.capital : null,
-            currencies: d ? d.currencies : null,
-            latlng: d ? d.latlng : null
-          };
-        })
-      );
+      const members = gs1.countries.map((c) => {
+        const d = _getCountryDetails(c.apiName);
+        return {
+          name: c.name,
+          flag: c.flag,
+          apiName: c.apiName,
+          population: d ? d.population : null,
+          capital: d ? d.capital : null,
+          currencies: d ? d.currencies : null,
+          latlng: d ? d.latlng : null
+        };
+      });
       const validPop = members.filter(m => m.population !== null);
       const totalPop = validPop.reduce((sum, m) => sum + m.population, 0);
       const uniqueCurrencies = [...new Set(members.map(m => m.currencies).filter(Boolean))].join('; ');
@@ -146,7 +140,7 @@ async function lookup(rawBarcode, options = {}) {
       console.warn('[OriginScan] Multi-country lookup failed:', err.message);
     }
   } else if (gs1 && gs1.apiName) {
-    countryDetails = await _fetchCountryDetails(gs1.apiName);
+    countryDetails = _getCountryDetails(gs1.apiName);
   }
 
   return _buildResult({
@@ -161,83 +155,22 @@ async function lookup(rawBarcode, options = {}) {
   });
 }
 
-// ── REST Countries fetcher ──────────────────────────────────────────────────
+// ── Bundled Country Details ─────────────────────────────────────────────────
 
-async function _fetchCountryDetails(countryName) {
+function _getCountryDetails(countryName) {
   if (!countryName) return null;
 
-  // 1. Check in-memory cache first
   if (countryApiCache.has(countryName)) {
     return countryApiCache.get(countryName);
   }
 
-  // 2. Check bundled zero-latency offline database (covers all 130+ GS1 member nations)
   const bundled = getBundledCountryDetails(countryName);
   if (bundled) {
     countryApiCache.set(countryName, bundled);
     return bundled;
   }
 
-  // 3. Fallback to online query only if country is not in the bundled dataset
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
-  try {
-    const encoded = encodeURIComponent(countryName);
-    const apiKey = globalThis.ORIGINSCAN_REST_COUNTRIES_API_KEY;
-    if (typeof apiKey !== 'string' || apiKey.trim().length === 0) return null;
-
-    const response = await fetch(
-      `${REST_COUNTRIES_URL}/name/${encoded}?response_fields=names,population,currencies,capitals,geography`,
-      {
-        headers: { Authorization: apiKey },
-        signal: AbortSignal.timeout(3000)
-      }
-    );
-
-    if (!response.ok) return null;
-    const data = await response.json();
-    const result = parseRestCountryResponse(data);
-    if (!result) return null;
-
-    countryApiCache.set(countryName, result);
-    return result;
-
-  } catch {
-    // Graceful offline fallback — no console spam
-    return null;
-  }
-
-}
-
-/**
- * Validates and normalises a REST Countries v5 response.
- * @param {unknown} data
- * @returns {{ population: number|null, currencies: string|null, capital: string|null, area: number|null, latlng: [number, number]|null } | null}
- */
-function parseRestCountryResponse(data) {
-  if (!Array.isArray(data) || data.length === 0) return null;
-  const country = data[0];
-  if (!country || typeof country !== 'object' || Array.isArray(country)) return null;
-
-  const population = typeof country.population === 'number' ? country.population : null;
-  const capitals = Array.isArray(country.capitals) ? country.capitals : [];
-  const capital = typeof capitals[0]?.name === 'string' ? capitals[0].name : null;
-  const currencies = Array.isArray(country.currencies)
-    ? country.currencies
-      .filter(currency => currency && typeof currency.name === 'string')
-      .map(currency => currency.code ? `${currency.name} (${currency.code})` : currency.name)
-      .join(', ') || null
-    : null;
-  const geography = country.geography;
-  const coordinates = geography && typeof geography === 'object' ? geography.coordinates : null;
-  const latlng = Array.isArray(coordinates)
-    && coordinates.length >= 2
-    && typeof coordinates[0] === 'number'
-    && typeof coordinates[1] === 'number'
-    ? [coordinates[0], coordinates[1]]
-    : null;
-  const area = geography && typeof geography.area === 'number' ? geography.area : null;
-
-  return { population, currencies, capital, area, latlng };
+  return null;
 }
 
 // ── Result builder ──────────────────────────────────────────────────────────
@@ -300,7 +233,7 @@ function _buildResult({ rawInput, validation, gs1, product, countryDetails, conf
   };
 }
 
-export { lookup, _fetchCountryDetails as fetchCountryDetails, parseRestCountryResponse };
+export { lookup, _getCountryDetails as fetchCountryDetails };
 
 /**
  * @typedef {Object} ScanResult
