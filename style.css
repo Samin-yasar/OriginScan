@@ -421,8 +421,8 @@ body.reading-guide-active {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 2.5rem;
-  padding: 1.6rem 1rem 0.6rem;
+  gap: 2rem;
+  padding: 1.15rem 1rem 0.45rem;
   flex-wrap: wrap;
 }
 
@@ -1259,15 +1259,45 @@ input[type="text"]:focus {
 }
 
 .country-display {
-  padding: 2rem;
+  padding: 1.75rem 2rem;
   flex-grow: 1;
-  display: flex;
+  display: block;
+  text-align: left;
+}
+
+.result-header-actions {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
+  gap: 0.5rem;
+}
+
+.clear-result-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 38px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+
+.clear-result-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--bg-card);
 }
 
 .placeholder-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   text-align: left;
   width: 100%;
   color: var(--text-secondary);

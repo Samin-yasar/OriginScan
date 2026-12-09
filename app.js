@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const clearInputBtn = document.getElementById('clear-input');
   const checkManualBtn = document.getElementById('check-manual');
   const shareResultBtn = document.getElementById('share-result');
+  const clearResultBtn = document.getElementById('clear-result');
   const helpBtn = document.getElementById('help-btn');
   const helpModal = document.getElementById('help-modal');
   const closeHelpModalBtn = document.getElementById('close-help');
@@ -437,6 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
       countryResultDisplay.style.display = 'block';
     }
     if (shareResultBtn) shareResultBtn.style.display = 'inline-flex';
+    if (clearResultBtn) clearResultBtn.style.display = 'inline-flex';
 
     const gs1 = result.gs1;
     const product = result.product;
@@ -652,9 +654,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Database link
+        const productLinkText = document.getElementById('product-off-link-text');
         if (productLink && product.productUrl) {
+          const sourceName = product.sourceLabel || 'database';
           productLink.href = product.productUrl;
-          productLink.title = `View on ${product.sourceLabel}`;
+          productLink.title = `View on ${sourceName}`;
+          if (productLinkText) productLinkText.textContent = `View on ${sourceName}`;
           productLink.style.display = 'inline-flex';
         } else if (productLink) {
           productLink.style.display = 'none';
@@ -686,10 +691,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function resetProductOriginDisplay() {
-    if (placeholderState) placeholderState.style.display = 'flex';
+    if (placeholderState) placeholderState.style.display = 'block';
     if (countryResultDisplay) countryResultDisplay.style.display = 'none';
     if (shareResultBtn) shareResultBtn.style.display = 'none';
+    if (clearResultBtn) clearResultBtn.style.display = 'none';
+    lastScannedBarcode = null;
+    if (manualInput) manualInput.value = '';
+    clearAllErrors();
+    updateScanStatus('Ready to scan', 'ready');
     showMapLocation('World');
+    if (window.innerWidth <= 992) {
+      const scannerCard = document.querySelector('.scanner-card');
+      if (scannerCard) scannerCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function handleUrlParameters() {
@@ -1857,6 +1871,7 @@ a.click();
 
     // Actions
     if (shareResultBtn) shareResultBtn.addEventListener('click', shareResult);
+    if (clearResultBtn) clearResultBtn.addEventListener('click', resetProductOriginDisplay);
     if (clearHistoryBtn) clearHistoryBtn.addEventListener('click', clearAllScanHistory);
     if (exportDataBtn) exportDataBtn.addEventListener('click', exportScanHistory);
 

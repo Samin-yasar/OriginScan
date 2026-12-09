@@ -183,9 +183,17 @@
             <div class="results-card">
                 <div class="card-header">
                     <h2><i class="fas fa-globe"></i> Result</h2>
-                    <button id="share-result" class="share-btn" style="display: none;">
-                        <i class="fas fa-share-alt"></i>
-                    </button>
+                    <div class="result-header-actions">
+                        <button id="clear-result" class="clear-result-btn" style="display: none;"
+                            aria-label="Clear result for next scan" title="Clear result">
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                            <span>Clear</span>
+                        </button>
+                        <button id="share-result" class="share-btn" style="display: none;" aria-label="Share result"
+                            title="Share result">
+                            <i class="fas fa-share-alt" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div id="country-info" class="country-display">
@@ -280,7 +288,8 @@
                                     </p>
                                     <a id="product-off-link" class="product-off-link" href="#" target="_blank"
                                         rel="noopener noreferrer" style="display:none;">
-                                        <i class="fas fa-external-link-alt"></i> View on Open Food Facts
+                                        <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                                        <span id="product-off-link-text">View on database</span>
                                     </a>
                                 </div>
                             </div>
