@@ -272,9 +272,14 @@
                             <div id="multi-country-cards" class="multi-country-cards"></div>
                         </div>
 
-                        <!-- Product preview panel — populated from Open Food Facts (online only) -->
+                        <!-- Product preview panel — populated progressively from open databases (online only) -->
                         <div id="product-preview" class="product-preview" style="display:none;">
-                            <div class="product-preview-inner">
+                            <div id="product-loading" class="product-loading" style="display:none;" role="status" aria-live="polite">
+                                <span class="product-loading-spinner" aria-hidden="true"></span>
+                                <span id="product-loading-text">Checking open product databases…</span>
+                            </div>
+                            <p id="product-empty-note" class="product-empty-note" style="display:none;"></p>
+                            <div id="product-preview-inner" class="product-preview-inner">
                                 <img id="product-image" class="product-thumb" src="" alt="Product image"
                                     style="display:none;">
                                 <div class="product-meta">

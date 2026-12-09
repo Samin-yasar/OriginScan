@@ -88,7 +88,7 @@ async function lookup(rawBarcode, options = {}) {
   //   ISBN prefixes (978/979) → Open Library first
   //   General barcodes        → Open Food Facts → Open Beauty Facts → Open Products Facts
   let product = null;
-  if (fetchProduct && navigator.onLine) {
+  if (fetchProduct && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
     try {
       product = await fetchProductData(validation.cleanCode, gs1.type);
       if (product.found && product.source === 'openlibrary') {

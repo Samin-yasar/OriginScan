@@ -23,7 +23,7 @@ const productCache = new Map();
 const CACHE_MAX = 100; // evict oldest when we exceed this
 
 // Timeout for each API call — give up and degrade gracefully after 5s
-const REQUEST_TIMEOUT_MS = 10000;
+const REQUEST_TIMEOUT_MS = 5000;
 
 // User-Agent per https://wiki.openfoodfacts.org/API
 const USER_AGENT = 'OriginScan - Open Source Barcode Origin Tool - https://github.com/Samin-yasar/OriginScan';
@@ -66,13 +66,14 @@ async function fetchProductData(barcode, gs1PrefixType = 'country') {
     }
   } else {
     // ── General product resolution chain ──────────────────────────────────
-    // Food → Beauty → Products Facts
+    // Food first; if missed, query Beauty & Products Facts in parallel
     result = await _queryOFF(barcode, 'openfoodfacts');
     if (!result.found) {
-      result = await _queryOFF(barcode, 'openbeautyfacts');
-    }
-    if (!result.found) {
-      result = await _queryOFF(barcode, 'openproductsfacts');
+      const [beautyRes, productsRes] = await Promise.all([
+        _queryOFF(barcode, 'openbeautyfacts'),
+        _queryOFF(barcode, 'openproductsfacts')
+      ]);
+      result = beautyRes.found ? beautyRes : productsRes;
     }
   }
 

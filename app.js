@@ -16,6 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 import { lookup } from './js/core/engine.js';
+import { fetchProductData } from './js/core/product-api.js';
 import { validateBarcode } from './js/core/validator.js';
 import { initPWA } from './js/pwa.js';
 import {
@@ -119,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let isScanning = false;
   let scanMode = '1d';
   let lastScannedBarcode = null;
+  let activeLookupId = 0;
   let activeStream = null;
   let activeDetector = null;
   let scanLoopTimer = null;
@@ -448,7 +450,240 @@ document.addEventListener('DOMContentLoaded', () => {
     }) || null;
   }
 
-  function displayScanResult(result) {
+  function updateGs1Explainer(gs1, product) {
+    const matchedSharedMember = findMatchedSharedMember(gs1, product);
+    const gs1PlainExplainer = document.getElementById('gs1-plain-explainer');
+    if (!gs1PlainExplainer) return;
+
+    if (gs1 && gs1.found && gs1.type === 'country' && Array.isArray(gs1.countries) && gs1.countries.length > 1) {
+      const names = gs1.countries.map(c => c.name);
+      const formattedList = names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+      gs1PlainExplainer.textContent = matchedSharedMember
+        ? `This GS1 prefix block is shared by ${formattedList}. Product metadata points to ${matchedSharedMember.name}, though the prefix alone cannot distinguish between them.`
+        : `This GS1 prefix block is shared by ${formattedList}. The barcode prefix alone cannot tell which nation issued it.`;
+    } else if (gs1 && gs1.found && gs1.type === 'country') {
+      gs1PlainExplainer.textContent = `This barcode number was issued by the GS1 member office in ${gs1.country}. It identifies where the code was registered—not necessarily where the product was made.`;
+    } else if (gs1 && gs1.found && gs1.note) {
+      gs1PlainExplainer.textContent = gs1.note;
+    } else {
+      gs1PlainExplainer.textContent = 'This prefix is not assigned to a national GS1 office in the offline registry.';
+    }
+    gs1PlainExplainer.style.display = 'block';
+  }
+
+  function renderMultiCountryCards(gs1, countryDetails, product) {
+    const multiCountrySection = document.getElementById('multi-country-section');
+    const multiCountryCards = document.getElementById('multi-country-cards');
+    if (!multiCountrySection || !multiCountryCards) return;
+
+    const matchedSharedMember = findMatchedSharedMember(gs1, product);
+    const isMulti = (gs1 && gs1.countries && gs1.countries.length > 1);
+    if (!isMulti) {
+      multiCountrySection.style.display = 'none';
+      return;
+    }
+
+    multiCountryCards.replaceChildren();
+    const memberData = (countryDetails && countryDetails.members) ? countryDetails.members : gs1.countries;
+
+    memberData.forEach(member => {
+      const card = document.createElement('div');
+      const isMatched = Boolean(
+        matchedSharedMember &&
+        (member.name === matchedSharedMember.name || member.apiName === matchedSharedMember.apiName)
+      );
+      card.className = isMatched ? 'multi-country-card multi-country-card--matched' : 'multi-country-card';
+
+      const popStr = member.population ? member.population.toLocaleString() : 'N/A';
+      const capStr = member.capital || 'N/A';
+      const currStr = member.currencies || gs1.currency || 'EUR';
+
+      const header = document.createElement('div');
+      header.className = 'multi-country-card-header';
+      const flagSpan = document.createElement('span');
+      flagSpan.className = 'multi-country-card-flag';
+      flagSpan.textContent = member.flag || '';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'multi-country-card-name';
+      nameSpan.textContent = member.name || '';
+      header.append(flagSpan, nameSpan);
+
+      if (isMatched) {
+        const matchBadge = document.createElement('span');
+        matchBadge.className = 'multi-country-match-badge';
+        matchBadge.textContent = 'Matched in product data';
+        card.append(header, matchBadge);
+      } else {
+        card.append(header);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'multi-country-card-meta';
+      const addMetaRow = (labelText, valueText) => {
+        const row = document.createElement('div');
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = labelText;
+        const value = document.createElement('span');
+        value.className = 'value';
+        value.textContent = valueText;
+        row.append(label, ' ', value);
+        meta.appendChild(row);
+      };
+      addMetaRow('Capital:', capStr);
+      addMetaRow('Population:', popStr);
+      addMetaRow('Currency:', currStr);
+
+      const mapBtn = document.createElement('button');
+      mapBtn.className = 'btn-country-map';
+      mapBtn.title = `Center ${member.name} on map`;
+      const mapIcon = document.createElement('i');
+      mapIcon.className = 'fas fa-map-marker-alt';
+      mapIcon.setAttribute('aria-hidden', 'true');
+      mapBtn.append(mapIcon, ' View on Map');
+      mapBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        focusCountryOnMap(member.apiName || member.name);
+      });
+
+      card.append(meta, mapBtn);
+      multiCountryCards.appendChild(card);
+    });
+
+    multiCountrySection.style.display = 'block';
+  }
+
+  function renderProductSection(gs1, product, { isPending = false, isOffline = false } = {}) {
+    const productPanel = document.getElementById('product-preview');
+    const productLoading = document.getElementById('product-loading');
+    const productLoadingText = document.getElementById('product-loading-text');
+    const productEmptyNote = document.getElementById('product-empty-note');
+    const productInner = document.getElementById('product-preview-inner');
+    const bookMetaEl = document.getElementById('product-book-meta');
+    if (!productPanel) return;
+
+    productPanel.style.display = 'block';
+
+    if (isPending) {
+      if (productLoadingText) {
+        const isIsbn = gs1 && (gs1.prefix === '978' || gs1.prefix === '979' || gs1.type === 'special');
+        productLoadingText.textContent = isIsbn
+          ? 'Checking Open Library & book databases…'
+          : 'Checking open product databases…';
+      }
+      if (productLoading) productLoading.style.display = 'flex';
+      if (productEmptyNote) productEmptyNote.style.display = 'none';
+      if (productInner) productInner.style.display = 'none';
+      if (bookMetaEl) bookMetaEl.style.display = 'none';
+      return;
+    }
+
+    if (productLoading) productLoading.style.display = 'none';
+
+    if (product && product.found) {
+      if (productEmptyNote) productEmptyNote.style.display = 'none';
+      if (productInner) productInner.style.display = 'flex';
+
+      const productName = document.getElementById('product-name-display');
+      const productBrand = document.getElementById('product-brand-display');
+      const productImg = document.getElementById('product-image');
+      const productOriginBadge = document.getElementById('product-origin-badge');
+      const productLink = document.getElementById('product-off-link');
+
+      if (productName) productName.textContent = product.name || 'Name not available';
+      if (productBrand) {
+        productBrand.textContent = product.author ? `by ${product.author}` : (product.brand || '');
+      }
+
+      if (productImg) {
+        if (product.imageUrl) {
+          productImg.src = product.imageUrl;
+          productImg.style.display = 'block';
+        } else {
+          productImg.style.display = 'none';
+        }
+      }
+
+      const productOriginNote = document.getElementById('product-origin-note');
+      if (productOriginBadge) {
+        if (product.declaredOrigin) {
+          productOriginBadge.textContent = `📍 Reported origin: ${product.declaredOrigin}`;
+          productOriginBadge.style.display = 'inline-block';
+          if (productOriginNote) productOriginNote.style.display = 'block';
+        } else {
+          productOriginBadge.style.display = 'none';
+          if (productOriginNote) productOriginNote.style.display = 'none';
+        }
+      }
+
+      let sourceBadge = document.getElementById('product-source-badge');
+      if (!sourceBadge) {
+        sourceBadge = document.createElement('div');
+        sourceBadge.id = 'product-source-badge';
+        if (productBrand && productBrand.parentNode) {
+          productBrand.parentNode.insertBefore(sourceBadge, productBrand.nextSibling);
+        }
+      }
+      if (sourceBadge && product.sourceLabel) {
+        sourceBadge.className = `product-source-badge src-${product.source}`;
+        sourceBadge.textContent = `Source: ${product.sourceLabel}`;
+        sourceBadge.style.display = 'inline-flex';
+      }
+
+      let bookMeta = bookMetaEl;
+      if (product.source === 'openlibrary' && (product.publisher || product.publishedYear)) {
+        if (!bookMeta) {
+          bookMeta = document.createElement('div');
+          bookMeta.id = 'product-book-meta';
+          bookMeta.className = 'product-book-meta';
+          productPanel.appendChild(bookMeta);
+        }
+        bookMeta.replaceChildren();
+        if (product.publisher) {
+          const pubSpan = document.createElement('span');
+          const strong = document.createElement('strong');
+          strong.textContent = 'Publisher:';
+          pubSpan.append(strong, ` ${product.publisher}`);
+          bookMeta.appendChild(pubSpan);
+        }
+        if (product.publishedYear) {
+          const yearSpan = document.createElement('span');
+          const strong = document.createElement('strong');
+          strong.textContent = 'Year:';
+          yearSpan.append(strong, ` ${product.publishedYear}`);
+          bookMeta.appendChild(yearSpan);
+        }
+        bookMeta.style.display = 'flex';
+      } else if (bookMeta) {
+        bookMeta.style.display = 'none';
+      }
+
+      const productLinkText = document.getElementById('product-off-link-text');
+      if (productLink && product.productUrl) {
+        const sourceName = product.sourceLabel || 'database';
+        productLink.href = product.productUrl;
+        productLink.title = `View on ${sourceName}`;
+        if (productLinkText) productLinkText.textContent = `View on ${sourceName}`;
+        productLink.style.display = 'inline-flex';
+      } else if (productLink) {
+        productLink.style.display = 'none';
+      }
+      return;
+    }
+
+    if (productInner) productInner.style.display = 'none';
+    if (bookMetaEl) bookMetaEl.style.display = 'none';
+    if (productEmptyNote) {
+      productEmptyNote.textContent = isOffline
+        ? 'Offline — product database lookup skipped. GS1 registration country resolved locally.'
+        : 'No matching entry found in open product databases yet.';
+      productEmptyNote.style.display = 'block';
+    }
+  }
+
+  function displayScanResult(result, { isPendingProduct = false, isOfflineProduct = false } = {}) {
     if (placeholderState) placeholderState.style.display = 'none';
     if (countryResultDisplay) {
       countryResultDisplay.style.display = 'none';
@@ -468,30 +703,7 @@ document.addEventListener('DOMContentLoaded', () => {
     countryNameElement.textContent = gs1 ? gs1.country : 'Unknown Origin';
     countryCodeElement.textContent = `GS1 Prefix: ${barcode.slice(0, 3)} · ${result.format}`;
 
-    const matchedSharedMember = findMatchedSharedMember(gs1, product);
-
-    const gs1PlainExplainer = document.getElementById('gs1-plain-explainer');
-    if (gs1PlainExplainer) {
-      if (gs1 && gs1.found && gs1.type === 'country' && Array.isArray(gs1.countries) && gs1.countries.length > 1) {
-        const names = gs1.countries.map(c => c.name);
-        const formattedList = names.length === 2
-          ? `${names[0]} and ${names[1]}`
-          : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
-        gs1PlainExplainer.textContent = matchedSharedMember
-          ? `This GS1 prefix block is shared by ${formattedList}. Product metadata points to ${matchedSharedMember.name}, though the prefix alone cannot distinguish between them.`
-          : `This GS1 prefix block is shared by ${formattedList}. The barcode prefix alone cannot tell which nation issued it.`;
-        gs1PlainExplainer.style.display = 'block';
-      } else if (gs1 && gs1.found && gs1.type === 'country') {
-        gs1PlainExplainer.textContent = `This barcode number was issued by the GS1 member office in ${gs1.country}. It identifies where the code was registered—not necessarily where the product was made.`;
-        gs1PlainExplainer.style.display = 'block';
-      } else if (gs1 && gs1.found && gs1.note) {
-        gs1PlainExplainer.textContent = gs1.note;
-        gs1PlainExplainer.style.display = 'block';
-      } else {
-        gs1PlainExplainer.textContent = 'This prefix is not assigned to a national GS1 office in the offline registry.';
-        gs1PlainExplainer.style.display = 'block';
-      }
-    }
+    updateGs1Explainer(gs1, product);
 
     // ── Checksum warning ──
     const checksumWarning = document.getElementById('checksum-warning');
@@ -531,187 +743,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ── Multi-country breakdown panel (for shared prefixes like Belgium & Luxembourg) ──
-    const multiCountrySection = document.getElementById('multi-country-section');
-    const multiCountryCards = document.getElementById('multi-country-cards');
-    if (multiCountrySection && multiCountryCards) {
-      const isMulti = (gs1 && gs1.countries && gs1.countries.length > 1);
-      if (isMulti) {
-        multiCountryCards.replaceChildren();
-        const memberData = (countryDetails && countryDetails.members) ? countryDetails.members : gs1.countries;
-
-        memberData.forEach(member => {
-          const card = document.createElement('div');
-          const isMatched = Boolean(
-            matchedSharedMember &&
-            (member.name === matchedSharedMember.name || member.apiName === matchedSharedMember.apiName)
-          );
-          card.className = isMatched ? 'multi-country-card multi-country-card--matched' : 'multi-country-card';
-
-          const popStr = member.population ? member.population.toLocaleString() : 'N/A';
-          const capStr = member.capital || 'N/A';
-          const currStr = member.currencies || gs1.currency || 'EUR';
-
-          const header = document.createElement('div');
-          header.className = 'multi-country-card-header';
-          const flagSpan = document.createElement('span');
-          flagSpan.className = 'multi-country-card-flag';
-          flagSpan.textContent = member.flag || '';
-          const nameSpan = document.createElement('span');
-          nameSpan.className = 'multi-country-card-name';
-          nameSpan.textContent = member.name || '';
-          header.append(flagSpan, nameSpan);
-
-          if (isMatched) {
-            const matchBadge = document.createElement('span');
-            matchBadge.className = 'multi-country-match-badge';
-            matchBadge.textContent = 'Matched in product data';
-            card.append(header, matchBadge);
-          } else {
-            card.append(header);
-          }
-
-          const meta = document.createElement('div');
-          meta.className = 'multi-country-card-meta';
-          const addMetaRow = (labelText, valueText) => {
-            const row = document.createElement('div');
-            const label = document.createElement('span');
-            label.className = 'label';
-            label.textContent = labelText;
-            const value = document.createElement('span');
-            value.className = 'value';
-            value.textContent = valueText;
-            row.append(label, ' ', value);
-            meta.appendChild(row);
-          };
-          addMetaRow('Capital:', capStr);
-          addMetaRow('Population:', popStr);
-          addMetaRow('Currency:', currStr);
-
-          const mapBtn = document.createElement('button');
-          mapBtn.className = 'btn-country-map';
-          mapBtn.title = `Center ${member.name} on map`;
-          const mapIcon = document.createElement('i');
-          mapIcon.className = 'fas fa-map-marker-alt';
-          mapIcon.setAttribute('aria-hidden', 'true');
-          mapBtn.append(mapIcon, ' View on Map');
-          mapBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            focusCountryOnMap(member.apiName || member.name);
-          });
-
-          card.append(meta, mapBtn);
-          multiCountryCards.appendChild(card);
-        });
-
-        multiCountrySection.style.display = 'block';
-      } else {
-        multiCountrySection.style.display = 'none';
-      }
-    }
+    renderMultiCountryCards(gs1, countryDetails, product);
 
     // ── Product metadata panel (Tier 2 — multi-database) ──
-    const productPanel = document.getElementById('product-preview');
-    if (productPanel) {
-      if (product && product.found) {
-        const productName = document.getElementById('product-name-display');
-        const productBrand = document.getElementById('product-brand-display');
-        const productImg = document.getElementById('product-image');
-        const productOriginBadge = document.getElementById('product-origin-badge');
-        const productLink = document.getElementById('product-off-link');
-
-        if (productName) productName.textContent = product.name || 'Name not available';
-
-        // Brand label — for books this is the publisher
-        if (productBrand) {
-          const brandText = product.author
-            ? `by ${product.author}`
-            : (product.brand || '');
-          productBrand.textContent = brandText;
-        }
-
-        if (productImg) {
-          if (product.imageUrl) {
-            productImg.src = product.imageUrl;
-            productImg.style.display = 'block';
-          } else {
-            productImg.style.display = 'none';
-          }
-        }
-
-        const productOriginNote = document.getElementById('product-origin-note');
-        if (productOriginBadge) {
-          if (product.declaredOrigin) {
-            productOriginBadge.textContent = `📍 Reported origin: ${product.declaredOrigin}`;
-            productOriginBadge.style.display = 'inline-block';
-            if (productOriginNote) productOriginNote.style.display = 'block';
-          } else {
-            productOriginBadge.style.display = 'none';
-            if (productOriginNote) productOriginNote.style.display = 'none';
-          }
-        }
-
-        // Source badge — coloured pill showing which database supplied the data
-        let sourceBadge = document.getElementById('product-source-badge');
-        if (!sourceBadge) {
-          sourceBadge = document.createElement('div');
-          sourceBadge.id = 'product-source-badge';
-          // Insert after the product brand element if available
-          if (productBrand && productBrand.parentNode) {
-            productBrand.parentNode.insertBefore(sourceBadge, productBrand.nextSibling);
-          }
-        }
-        if (sourceBadge && product.sourceLabel) {
-          sourceBadge.className = `product-source-badge src-${product.source}`;
-          sourceBadge.textContent = `Source: ${product.sourceLabel}`;
-          sourceBadge.style.display = 'inline-flex';
-        }
-
-        // Book-specific extra rows (author / publisher / year) — hidden for non-book products
-        let bookMeta = document.getElementById('product-book-meta');
-        if (product.source === 'openlibrary' && (product.publisher || product.publishedYear)) {
-          if (!bookMeta) {
-            bookMeta = document.createElement('div');
-            bookMeta.id = 'product-book-meta';
-            bookMeta.className = 'product-book-meta';
-            if (productPanel) productPanel.appendChild(bookMeta);
-          }
-          bookMeta.replaceChildren();
-          if (product.publisher) {
-            const pubSpan = document.createElement('span');
-            const strong = document.createElement('strong');
-            strong.textContent = 'Publisher:';
-            pubSpan.append(strong, ` ${product.publisher}`);
-            bookMeta.appendChild(pubSpan);
-          }
-          if (product.publishedYear) {
-            const yearSpan = document.createElement('span');
-            const strong = document.createElement('strong');
-            strong.textContent = 'Year:';
-            yearSpan.append(strong, ` ${product.publishedYear}`);
-            bookMeta.appendChild(yearSpan);
-          }
-          bookMeta.style.display = 'flex';
-        } else if (bookMeta) {
-          bookMeta.style.display = 'none';
-        }
-
-        // Database link
-        const productLinkText = document.getElementById('product-off-link-text');
-        if (productLink && product.productUrl) {
-          const sourceName = product.sourceLabel || 'database';
-          productLink.href = product.productUrl;
-          productLink.title = `View on ${sourceName}`;
-          if (productLinkText) productLinkText.textContent = `View on ${sourceName}`;
-          productLink.style.display = 'inline-flex';
-        } else if (productLink) {
-          productLink.style.display = 'none';
-        }
-
-        productPanel.style.display = 'block';
-      } else {
-        productPanel.style.display = 'none';
-      }
-    }
+    renderProductSection(gs1, product, { isPending: isPendingProduct, isOffline: isOfflineProduct });
 
     // ── Save to history ──
     const historyEntry = {
@@ -743,6 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function resetProductOriginDisplay() {
+    activeLookupId++;
     if (placeholderState) placeholderState.style.display = 'block';
     if (countryResultDisplay) countryResultDisplay.style.display = 'none';
     if (shareResultBtn) shareResultBtn.style.display = 'none';
@@ -1284,22 +1320,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function processBarcode(barcode) {
+    const lookupId = ++activeLookupId;
     lastScannedBarcode = barcode;
     console.log(`[OriginScan] Processing barcode: "${barcode}"`);
 
-    toggleLoadingOverlay(true);
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
 
     try {
-      const result = await lookup(barcode, { fetchProduct: true });
+      // Phase 1 (0 ms): instant offline GS1 + bundled country resolution
+      const result = await lookup(barcode, { fetchProduct: false });
+      if (lookupId !== activeLookupId) return;
 
-      displayScanResult(result);
+      displayScanResult(result, {
+        isPendingProduct: isOnline,
+        isOfflineProduct: !isOnline
+      });
 
-      // Update map using GS1 country name (or member nations if shared prefix)
+      // Update map immediately using GS1 country name (or member nations if shared prefix)
       if (result.gs1 && result.gs1.countries && result.gs1.countries.length > 1) {
         const members = result.countryDetails?.members || result.gs1.countries;
         await showMapLocation(null, members);
-        const matched = findMatchedSharedMember(result.gs1, result.product);
-        if (matched) focusCountryOnMap(matched.apiName || matched.name);
       } else if (result.gs1 && result.gs1.apiName) {
         await showMapLocation(result.gs1.apiName, null, result.countryDetails?.latlng || null);
       } else {
@@ -1310,8 +1350,7 @@ document.addEventListener('DOMContentLoaded', () => {
         scanCount++;
         localStorage.setItem('scanCount', scanCount);
         updateScanCountUI();
-        const productLabel = result.product && result.product.name ? ` — ${result.product.name}` : '';
-        showToast(`Scanned: ${result.gs1.country}${productLabel}`, 'success');
+        showToast(`Scanned: ${result.gs1.country}`, 'success');
         updateScanStatus('Scan successful', 'ready');
       } else if (result.gs1 && result.gs1.found) {
         scanCount++;
@@ -1324,16 +1363,34 @@ document.addEventListener('DOMContentLoaded', () => {
         updateScanStatus('Unknown origin', 'error');
       }
 
-      // Surface checksum warnings as toasts too
       if (!result.checksumOk) {
         showToast('⚠️ Check digit mismatch — the barcode may be misread.', 'warning');
+      }
+
+      // Phase 2 (background): fetch Tier 2 product metadata with race guard
+      if (isOnline && result.cleanCode) {
+        try {
+          const product = await fetchProductData(result.cleanCode, result.gs1?.type || 'country');
+          if (lookupId !== activeLookupId) return;
+
+          renderProductSection(result.gs1, product);
+
+          if (product && product.found) {
+            updateGs1Explainer(result.gs1, product);
+            renderMultiCountryCards(result.gs1, result.countryDetails, product);
+            const matched = findMatchedSharedMember(result.gs1, product);
+            if (matched) focusCountryOnMap(matched.apiName || matched.name);
+          }
+        } catch (apiErr) {
+          if (lookupId !== activeLookupId) return;
+          console.warn('[OriginScan] Background product lookup failed:', apiErr.message);
+          renderProductSection(result.gs1, null);
+        }
       }
     } catch (err) {
       console.error('[OriginScan] processBarcode error:', err);
       showToast('An error occurred during lookup. Please try again.', 'error');
       updateScanStatus('Lookup error', 'error');
-    } finally {
-      toggleLoadingOverlay(false);
     }
   }
 
