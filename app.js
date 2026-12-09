@@ -690,6 +690,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function purgeBarcodeFromUrl() {
+    if (!window.history || typeof window.history.replaceState !== 'function') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('barcode')) return;
+    url.searchParams.delete('barcode');
+    const cleanSearch = url.searchParams.toString();
+    const cleanUrl = url.pathname + (cleanSearch ? `?${cleanSearch}` : '') + url.hash;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+
   function resetProductOriginDisplay() {
     if (placeholderState) placeholderState.style.display = 'block';
     if (countryResultDisplay) countryResultDisplay.style.display = 'none';
@@ -697,6 +707,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clearResultBtn) clearResultBtn.style.display = 'none';
     lastScannedBarcode = null;
     if (manualInput) manualInput.value = '';
+    if (barcodeFileInput) barcodeFileInput.value = '';
+    purgeBarcodeFromUrl();
     clearAllErrors();
     updateScanStatus('Ready to scan', 'ready');
     showMapLocation('World');
@@ -712,8 +724,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (barcodeFromUrl) {
       if (manualInput) {
         manualInput.value = barcodeFromUrl;
-        setTimeout(() => handleBarcodeSubmission(barcodeFromUrl), 500);
       }
+      purgeBarcodeFromUrl();
+      setTimeout(() => handleBarcodeSubmission(barcodeFromUrl), 500);
     }
   }
 
