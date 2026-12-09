@@ -4,7 +4,7 @@
 
 **Client-side barcode scanner that looks up GS1 registration countries offline and queries Open Food Facts to distinguish barcode registration from actual manufacturing origin.**
 
-[**View Live Demo**](https://originscan.samin-yasar.dev) · [**Report a Bug**](https://github.com/Samin-yasar/OriginScan/issues) · [**Contributing Guide**](CONTRIBUTING.md) · [**Accessibility**](policy/accessibility.html) · [**Security**](.github/SECURITY.md)
+[**View Live Demo**](https://originscan.samin-yasar.dev) · [**Transparency Report**](https://blog.samin-yasar.dev/transparency/originscan/) · [**Report a Bug**](https://github.com/Samin-yasar/OriginScan/issues) · [**Contributing Guide**](CONTRIBUTING.md) · [**Accessibility**](policy/accessibility.html) · [**Security**](.github/SECURITY.md)
 
 ---
 
@@ -79,7 +79,7 @@ OriginScan/
 │   │   └── engine.js            # Multi-tier lookup orchestrator
 │   └── vendor/                  # Self-hosted barcode-detector + zxing_reader.wasm, Leaflet, Font Awesome
 ├── tests/
-│   └── test-suite.js            # Zero-dependency Node.js test suite (101 assertions)
+│   └── test-suite.js            # Zero-dependency Node.js test suite (120 assertions)
 ├── policy/                      # Privacy Notice, Terms of Service, Disclaimer, Accessibility
 └── .github/                     # SECURITY.md and issue templates
 ```
@@ -107,7 +107,7 @@ GS1 does not publish a machine-readable dump of the complete prefix list. The ta
 
 ## Optional REST Countries Fallback
 
-Country details are loaded from the bundled dataset first. For countries not included there, the app can use the REST Countries API v3 when the page is configured with an API key before the modules load:
+Country details are loaded from the bundled dataset first. For countries not included there, the app can use the REST Countries API v5 when the page is configured with an API key before the modules load:
 
 ```html
 <script>

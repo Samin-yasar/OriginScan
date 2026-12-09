@@ -103,7 +103,7 @@ OriginScan is a static, client-side web application designed to run locally and 
 - **Assistive technology:** VoiceOver (macOS / iOS), NVDA (Windows), JAWS (Windows), TalkBack (Android).
 
 Partial-support notes:
-- The BarcodeDetector API is hardware- and browser-dependent; fallback software scanning (html5-qrcode) and manual input are provided on all platforms.
+- The BarcodeDetector API is hardware- and browser-dependent; a self-hosted `zxing-wasm` WebAssembly fallback and manual input / image upload are provided on all platforms.
 - Camera access requires explicit user permission and HTTPS / localhost context.
 
 ## Known limitations

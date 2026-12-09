@@ -67,7 +67,7 @@ Expected output:
   ✅ STABILO EAN-13 (4006381333931) — valid
   ✅ ...
 
-Results: 101 passed, 0 failed
+Results: 120 passed, 0 failed
 All tests passed! ✅
 ```
 

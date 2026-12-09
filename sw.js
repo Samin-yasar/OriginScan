@@ -12,7 +12,7 @@
  *     (live data should always be fresh; network failure degrades gracefully).
  */
 
-const CACHE_NAME    = 'originscan-v1.9.3';
+const CACHE_NAME    = 'originscan-v1.9.5';
 const SHELL_ASSETS  = [
   './',
   './index.html',
@@ -44,8 +44,7 @@ const SHELL_ASSETS  = [
   './policy/privacy-notice.html',
   './policy/terms-of-service.html',
   './policy/disclaimer.html',
-  './policy/accessibility.html',
-  './policy/transparency.html'
+  './policy/accessibility.html'
 ];
 
 // External asset CDNs removed — everything loads locally from 'self'.
