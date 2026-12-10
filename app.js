@@ -118,6 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let cameras = [];
   let currentCameraIndex = 0;
   let isScanning = false;
+  let isStartingScanner = false;
   let scanMode = '1d';
   let lastScannedBarcode = null;
   let activeLookupId = 0;
@@ -389,14 +390,18 @@ document.addEventListener('DOMContentLoaded', () => {
     toast.append(icon, ' ', msgSpan, ' ', closeBtn);
     toastContainer.appendChild(toast);
     
-    setTimeout(() => {
+    const dismissToast = () => {
+      if (!toast.isConnected) return;
       toast.classList.add('fade-out');
-      toast.addEventListener('transitionend', () => toast.remove());
-    }, 5000);
-    
+      toast.addEventListener('animationend', () => toast.remove(), { once: true });
+      setTimeout(() => toast.remove(), 600);
+    };
+
+    const autoHideTimer = setTimeout(dismissToast, 4500);
+
     closeBtn.addEventListener('click', () => {
-      toast.classList.add('fade-out');
-      toast.addEventListener('transitionend', () => toast.remove());
+      clearTimeout(autoHideTimer);
+      dismissToast();
     });
   }
 
@@ -940,6 +945,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const errorMsg = validation.error || 'Enter a valid barcode (EAN-13, UPC-A, EAN-8) or scan a product QR/barcode.';
       updateErrorElement(isScanning ? scannerErrorElement : manualInputErrorElement, errorMsg);
       showToast(errorMsg, 'error');
+      if (isScanning) scheduleNextScanFrame();
       return;
     }
 
@@ -1175,24 +1181,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function startScanner() {
-    if (isScanning) return;
+    if (isScanning || isStartingScanner) return;
+    isStartingScanner = true;
 
     clearAllErrors();
 
     if (!readerElement || !scannerVideo) {
+      isStartingScanner = false;
       updateErrorElement(scannerErrorElement, "Scanner display area not found.");
       return;
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      isStartingScanner = false;
       showCameraRecoveryNotice('Camera scanning is unavailable in this browser. You can enter a barcode below or upload a barcode photo.');
       updateScanStatus('Manual / upload ready', 'ready');
       return;
     }
 
     try {
-      activeDetector = await createBarcodeDetector(scanMode);
-
+      // Request camera immediately inside the user gesture for iOS Safari compatibility
       const constraints = getMobileOptimizedConstraints(cameras.some(c => Boolean(c.deviceId)));
       activeStream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
     } catch (err) {
@@ -1203,20 +1211,24 @@ document.addEventListener('DOMContentLoaded', () => {
             audio: false
           });
         } catch (fallbackErr) {
+          isStartingScanner = false;
           console.warn("Camera unavailable, falling back to manual/upload:", fallbackErr);
           showCameraRecoveryNotice('No camera was detected. Enter a barcode number below or upload an image to check its origin.');
           updateScanStatus('Manual / upload ready', 'ready');
           return;
         }
       } else if (err.name === 'NotAllowedError') {
+        isStartingScanner = false;
         showCameraRecoveryNotice('Camera permission was declined. You can allow access anytime, or type a barcode / upload an image below.');
         updateScanStatus('Manual / upload ready', 'ready');
         return;
       } else if (err.name === 'NotReadableError') {
+        isStartingScanner = false;
         updateErrorElement(scannerErrorElement, 'Camera is already in use by another application.');
         updateScanStatus('Scanner failed', 'error');
         return;
       } else {
+        isStartingScanner = false;
         console.error("Failed to start scanner:", err);
         updateErrorElement(scannerErrorElement, `Scanner failed: ${err.message}`);
         updateScanStatus('Scanner failed', 'error');
@@ -1224,36 +1236,49 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    scannerVideo.srcObject = activeStream;
-    scannerVideo.style.display = 'block';
-    await scannerVideo.play();
+    try {
+      scannerVideo.setAttribute('playsinline', '');
+      scannerVideo.muted = true;
+      scannerVideo.srcObject = activeStream;
+      scannerVideo.style.display = 'block';
+      await scannerVideo.play();
 
-    await _refreshCameraList();
+      activeDetector = await createBarcodeDetector(scanMode);
+      await _refreshCameraList();
 
-    isScanning = true;
-    updateScanStatus('Scanning...', 'scanning');
+      isScanning = true;
+      updateScanStatus('Scanning...', 'scanning');
 
-    if (readerElement) readerElement.classList.add('active');
-    if (startScanBtn) startScanBtn.style.display = 'none';
-    if (stopScanBtn) stopScanBtn.style.display = 'inline-flex';
-    if (switchCameraBtn) switchCameraBtn.style.display = cameras.length > 1 ? 'inline-flex' : 'none';
-    if (enhanceScanBtn) enhanceScanBtn.style.display = 'inline-flex';
+      if (readerElement) readerElement.classList.add('active');
+      if (startScanBtn) startScanBtn.style.display = 'none';
+      if (stopScanBtn) stopScanBtn.style.display = 'inline-flex';
+      if (switchCameraBtn) switchCameraBtn.style.display = cameras.length > 1 ? 'inline-flex' : 'none';
+      if (enhanceScanBtn) enhanceScanBtn.style.display = 'inline-flex';
 
-    setupTapToFocus();
-    setTimeout(_detectCameraHardwareSupport, 400);
+      setupTapToFocus();
+      setTimeout(_detectCameraHardwareSupport, 400);
 
-    if (isMobile) {
-      if ('wakeLock' in navigator) {
-        try {
-          wakeLock = await navigator.wakeLock.request('screen');
-        } catch (e) {
-          console.warn('Wake lock failed:', e);
+      if (isMobile) {
+        if ('wakeLock' in navigator) {
+          navigator.wakeLock.request('screen').then(wl => { wakeLock = wl; }).catch(() => {});
         }
+        showToast('Scanner started. Align barcode inside the strip.', 'info');
       }
-      showToast('Scanner started. Align barcode inside the strip.', 'info');
-    }
 
-    scheduleNextScanFrame();
+      scheduleNextScanFrame();
+    } catch (startErr) {
+      console.error('Error initializing video/detector:', startErr);
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+      scannerVideo.srcObject = null;
+      scannerVideo.style.display = 'none';
+      updateErrorElement(scannerErrorElement, `Unable to start camera: ${startErr.message}`);
+      updateScanStatus('Scanner failed', 'error');
+    } finally {
+      isStartingScanner = false;
+    }
   }
 
   async function stopScanner() {
@@ -1276,13 +1301,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scannerVideo.style.display = 'none';
     }
 
-    if (wakeLock) {
-      try {
-        await wakeLock.release();
-      } catch (e) { /* ignore */ }
-      wakeLock = null;
-    }
-
+    // Restore UI controls immediately before releasing wakeLock
     updateScanStatus('Scan stopped', 'ready');
 
     if (readerElement) readerElement.classList.remove('active');
@@ -1294,6 +1313,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     _resetTorch();
     _resetZoom();
+
+    if (wakeLock) {
+      const wl = wakeLock;
+      wakeLock = null;
+      wl.release().catch(() => {});
+    }
   }
 
   function onScanSuccess(decodedText) {
