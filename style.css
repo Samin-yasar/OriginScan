@@ -2041,6 +2041,29 @@ input[type="text"]:focus {
   margin-bottom: 0.5rem;
   color: var(--text-secondary);
 }
+.changelog-entry--latest ul {
+  display: grid;
+  gap: 0.65rem;
+}
+.changelog-entry--latest li {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  margin-bottom: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--bg-card);
+  line-height: 1.55;
+}
+.changelog-entry--latest .badge {
+  text-align: center;
+}
+.changelog-entry--latest .changelog-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .badge {
   font-size: 0.75rem;
   padding: 0.2rem 0.6rem;

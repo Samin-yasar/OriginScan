@@ -523,14 +523,32 @@
             </div>
             <div class="modal-body">
                 <div class="changelog-list">
-                    <div class="changelog-entry">
+                    <div class="changelog-entry changelog-entry--latest">
                         <h4>Version 1.8.0</h4>
                         <span class="changelog-date">December 10, 2026</span>
                         <ul>
-                            <li><span class="badge new">Scanner</span> Replaced external scanner script with native <code>BarcodeDetector</code> and self-hosted <code>zxing-wasm</code>, plus 1D Retail vs. All/2D mode and a camera lens selector.</li>
-                            <li><span class="badge improvement">Privacy</span> Self-hosted all scripts, stylesheets, icons, and maps locally with zero third-party asset CDNs and a strict Content Security Policy.</li>
-                            <li><span class="badge improvement">UI</span> Balanced desktop and mobile layouts with a warm ivory &amp; deep-green palette, story-first origin results, example barcodes, unified footer, and on-site Accessibility page.</li>
-                            <li><span class="badge fix">Security</span> Eliminated DOM <code>innerHTML</code> injection sinks and added recoverable camera fallback prompts.</li>
+                            <li>
+                                <span class="badge new">Scanner</span>
+                                <span class="changelog-description">Replaced the external scanner script with native
+                                    <code>BarcodeDetector</code> and self-hosted <code>zxing-wasm</code>. Added 1D
+                                    Retail and All/2D modes, plus a camera lens selector.</span>
+                            </li>
+                            <li>
+                                <span class="badge improvement">Privacy</span>
+                                <span class="changelog-description">Self-hosted scripts, stylesheets, icons, and maps
+                                    with zero third-party asset CDNs and a strict Content Security Policy.</span>
+                            </li>
+                            <li>
+                                <span class="badge improvement">UI</span>
+                                <span class="changelog-description">Balanced desktop and mobile layouts with a warm
+                                    ivory and deep-green palette, story-first origin results, example barcodes, a
+                                    unified footer, and an on-site Accessibility page.</span>
+                            </li>
+                            <li>
+                                <span class="badge fix">Security</span>
+                                <span class="changelog-description">Removed DOM <code>innerHTML</code> injection sinks
+                                    and added recoverable camera fallback prompts.</span>
+                            </li>
                         </ul>
                     </div>
                     <div class="changelog-entry">
